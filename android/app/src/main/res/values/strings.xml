@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="touch_name">BlueSync: control from my PC</string>
+    <string name="touch_description">Lets your paired PC tap, swipe and type on this phone, only while you share the screen with it from BlueSync. BlueSync does not record what you do.</string>
+</resources>
