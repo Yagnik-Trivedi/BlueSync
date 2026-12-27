@@ -1,0 +1,711 @@
+import { LineEdit, Button, CheckBox, Slider, ComboBox, ScrollView, AboutSlint, Palette } from "std-widgets.slint";
+
+export struct Dev {
+    name: string,
+    on: bool,
+    bluetooth: bool,
+    delay: float,
+    volume: float,
+    status: string,
+    // 0 idle, 1 not connected, 2 buffering, 3 playing
+    state: int,
+}
+
+global Theme {
+    out property <bool> dark: Palette.color-scheme == ColorScheme.dark;
+    out property <color> bg: dark ? #14171d : #f3f5f8;
+    out property <color> card: dark ? #1e222b : #ffffff;
+    out property <color> line: dark ? #323844 : #d9dee7;
+    out property <color> text: dark ? #eef0f5 : #1a1e27;
+    out property <color> dim: dark ? #a3abbb : #566073;
+    out property <color> good: dark ? #3ecfa8 : #0b8468;
+    out property <color> warn: dark ? #f2bd4b : #9a6200;
+    out property <color> bad: dark ? #ff8078 : #bf2c22;
+}
+
+component Label inherits Text {
+    color: Theme.text;
+    font-size: 14px;
+    wrap: word-wrap;
+}
+
+component Dim inherits Text {
+    color: Theme.dim;
+    font-size: 13px;
+    wrap: word-wrap;
+}
+
+component Heading inherits Text {
+    color: Theme.text;
+    font-size: 17px;
+    font-weight: 600;
+}
+
+component Card inherits Rectangle {
+    background: Theme.card;
+    border-color: Theme.line;
+    border-width: 1px;
+    border-radius: 10px;
+    VerticalLayout {
+        padding: 16px;
+        spacing: 10px;
+        @children
+    }
+}
+
+component DeviceRow inherits Rectangle {
+    in-out property <Dev> dev;
+    in property <bool> theater;
+    in property <bool> running;
+    in property <bool> is-source;
+    callback toggled(bool);
+    callback delay-changed(float);
+    callback volume-changed(float);
+
+    border-color: Theme.line;
+    border-width: 1px;
+    border-radius: 8px;
+
+    VerticalLayout {
+        padding: 12px;
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 10px;
+            CheckBox {
+                horizontal-stretch: 1;
+                text: dev.name;
+                checked <=> dev.on;
+                enabled: !running && !is-source;
+                toggled => { root.toggled(self.checked); }
+            }
+            if dev.status == "" && (is-source || dev.bluetooth): Dim {
+                text: is-source ? "Sound is captured here" : "Bluetooth";
+                vertical-alignment: center;
+            }
+            if dev.status != "": Rectangle {
+                width: 10px;
+                Rectangle {
+                    width: 10px;
+                    height: 10px;
+                    border-radius: 5px;
+                    background: dev.state == 3 ? Theme.good : dev.state == 2 ? Theme.warn : Theme.bad;
+                }
+            }
+        }
+        if dev.status != "": Dim { text: dev.status; }
+        if dev.on && !is-source: HorizontalLayout {
+            spacing: 20px;
+            VerticalLayout {
+                spacing: 2px;
+                horizontal-stretch: 1;
+                Dim { text: "Volume " + round(dev.volume * 100) + "%"; }
+                Slider {
+                    minimum: 0;
+                    maximum: 1;
+                    value <=> dev.volume;
+                    accessible-label: "Volume of " + dev.name;
+                    changed(v) => { root.volume-changed(v); }
+                }
+            }
+            VerticalLayout {
+                spacing: 2px;
+                horizontal-stretch: 1;
+                Dim { text: "Delay " + round(dev.delay) + " ms"; }
+                Slider {
+                    minimum: theater ? -300 : 0;
+                    maximum: 500;
+                    value <=> dev.delay;
+                    accessible-label: "Delay of " + dev.name;
+                    changed(v) => { root.delay-changed(v); }
+                }
+            }
+        }
+    }
+}
+
+// Message from a phone, on top of whatever is on the laptop's screen.
+export component Toast inherits Window {
+    title: "BlueSync message";
+    icon: @image-url("../assets/icon.png");
+    always-on-top: true;
+    no-frame: true;
+    width: 420px;
+    background: Theme.card;
+    in property <string> text;
+    callback dismiss();
+    VerticalLayout {
+        padding: 18px;
+        spacing: 12px;
+        Dim { text: "BlueSync message"; }
+        Label { text: root.text; font-size: 18px; }
+        HorizontalLayout {
+            alignment: end;
+            Button { text: "OK"; primary: true; clicked => { dismiss(); } }
+        }
+    }
+}
+
+export component Tray inherits SystemTrayIcon {
+    icon: @image-url("../assets/icon.png");
+    tooltip: running ? "BlueSync is playing" : "BlueSync";
+    in property <bool> running;
+    in property <bool> busy;
+    callback open();
+    callback start-stop();
+    callback exit();
+    clicked => { open(); }
+    Menu {
+        MenuItem { title: "Open BlueSync"; activated => { open(); } }
+        MenuItem { title: running ? "Stop" : "Start"; enabled: !busy; activated => { start-stop(); } }
+        MenuSeparator { }
+        MenuItem { title: "Quit"; activated => { exit(); } }
+    }
+}
+
+// Screen sharing: share this PC, or help on another one.
+export component ShareWindow inherits Window {
+    title: "BlueSync screen sharing";
+    icon: @image-url("../assets/icon.png");
+    preferred-width: 900px;
+    min-width: 820px;
+    min-height: 560px;
+    background: Theme.bg;
+    in property <bool> sharing;
+    in property <string> code;
+    in property <string> addresses;
+    in property <string> host-status;
+    in property <bool> viewing;
+    in property <string> viewer-status;
+    callback share();
+    callback stop-share();
+    callback connect(string, string, bool);
+    callback disconnect();
+    in property <bool> access;
+    in property <string> access-status;
+    in property <string> access-url;
+    in property <image> access-qr;
+    in property <[string]> paired;
+    callback set-access(bool);
+    callback unpair(int);
+    callback get-tailscale();
+
+    HorizontalLayout {
+        padding: 18px;
+        spacing: 14px;
+    VerticalLayout {
+        spacing: 14px;
+        alignment: start;
+        horizontal-stretch: 1;
+        Card {
+            Heading { text: "Share this PC"; }
+            Dim { text: "Someone you trust, on the same Wi-Fi, can see this screen. You are asked before anything is shown, and you choose whether they may also use the mouse and keyboard."; }
+            if sharing && code != "": Text {
+                text: "Code " + code;
+                color: Theme.text;
+                font-size: 24px;
+                font-weight: 700;
+            }
+            if sharing && code != "": Label { text: "Address: " + addresses; }
+            if host-status != "": Label { text: host-status; }
+            HorizontalLayout {
+                alignment: start;
+                Button {
+                    text: sharing ? "Stop sharing" : "Share my screen";
+                    primary: true;
+                    clicked => { if (sharing) { stop-share(); } else { share(); } }
+                }
+            }
+        }
+        Card {
+            Heading { text: "Help on another PC"; }
+            Dim { text: "On the other PC, open BlueSync, press Share screen and then Share my screen. Enter what it shows."; }
+            address := LineEdit {
+                placeholder-text: "Address, like 192.168.1.5";
+                enabled: !viewing;
+                accessible-label: "Address of the other PC";
+            }
+            code-edit := LineEdit {
+                placeholder-text: "Code (6 digits)";
+                enabled: !viewing;
+                accessible-label: "Code shown on the other PC";
+            }
+            control := CheckBox {
+                text: "Ask to use its mouse and keyboard too";
+                checked: true;
+                enabled: !viewing;
+            }
+            if viewer-status != "": Label { text: viewer-status; }
+            HorizontalLayout {
+                alignment: start;
+                Button {
+                    text: viewing ? "Disconnect" : "Connect";
+                    clicked => {
+                        if (viewing) { disconnect(); } else { connect(address.text, code-edit.text, control.checked); }
+                    }
+                }
+            }
+        }
+    }
+    Card {
+        width: 400px;
+        Heading { text: "From anywhere, with your phone"; }
+        ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                alignment: start;
+                spacing: 10px;
+                padding-right: 12px;
+                Dim { text: "Use this PC from your phone, or an Android phone from this PC, on any network. Needs the free Tailscale app on both, signed in to the same account."; }
+                CheckBox {
+                    text: "Let my paired phones use this PC";
+                    checked: access;
+                    toggled => { set-access(self.checked); }
+                }
+                if access-status != "": Label { text: access-status; }
+                if access && access-url == "": HorizontalLayout {
+                    alignment: start;
+                    Button { text: "Get Tailscale (opens the website)"; clicked => { get-tailscale(); } }
+                }
+                if access-url != "": HorizontalLayout {
+                    alignment: center;
+                    Image {
+                        source: access-qr;
+                        width: 170px;
+                        height: 170px;
+                        image-rendering: pixelated;
+                        accessible-role: image;
+                        accessible-label: "QR code of the page that controls this PC";
+                    }
+                }
+                if access-url != "": Label { text: "On the phone, scan it or open " + access-url; }
+                if access-url != "": Dim { text: "The first time, you are asked here. Later that phone gets in without asking, so remove it below if you lose it. The PC must be on, awake and unlocked."; }
+                if paired.length > 0: Heading { text: "Paired phones"; }
+                for d[i] in paired: HorizontalLayout {
+                    spacing: 8px;
+                    Label { text: d; vertical-alignment: center; horizontal-stretch: 1; }
+                    Button { text: "Remove"; accessible-label: "Remove " + d; clicked => { unpair(i); } }
+                }
+            }
+        }
+    }
+    }
+}
+
+// The consent question. Nothing is shared before one of the two allow buttons is pressed.
+export component AskWindow inherits Window {
+    title: "BlueSync: allow access?";
+    icon: @image-url("../assets/icon.png");
+    always-on-top: true;
+    width: 500px;
+    background: Theme.card;
+    in property <string> who;
+    in property <bool> wants-control;
+    // Not empty: a phone wants to be paired, and shows this number.
+    in property <string> number;
+    callback deny();
+    callback see();
+    callback control();
+    VerticalLayout {
+        padding: 20px;
+        spacing: 14px;
+        Label {
+            text: who + (number != "" ? " wants to be paired with this PC." : wants-control ? " wants to see your screen and use your mouse and keyboard." : " wants to see your screen.");
+            font-size: 18px;
+        }
+        if number != "": Text {
+            text: number;
+            color: Theme.text;
+            font-size: 28px;
+            font-weight: 700;
+        }
+        if number != "": Dim { text: "Allow it only if your phone shows this number now. It can then see and use this PC from anywhere, without asking again, while access is switched on."; }
+        if number == "": Dim { text: "They will see everything on the main screen, including messages and passwords you show. Allow only someone you know. If a caller you don't know told you to do this, it is a scam."; }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: end;
+            Button { text: "Don't allow"; clicked => { deny(); } }
+            if number == "": Button { text: "Only let them see"; clicked => { see(); } }
+            if wants-control: Button { text: number != "" ? "Pair this phone" : "See and control"; clicked => { control(); } }
+        }
+    }
+}
+
+// Stays on top for as long as someone can see this PC.
+export component ShareBar inherits Window {
+    title: "BlueSync is sharing this screen";
+    icon: @image-url("../assets/icon.png");
+    always-on-top: true;
+    no-frame: true;
+    width: 420px;
+    background: Theme.card;
+    in property <string> text;
+    callback stop();
+    Rectangle { border-width: 3px; border-color: Theme.bad; }
+    HorizontalLayout {
+        padding: 10px;
+        padding-left: 14px;
+        spacing: 12px;
+        Text {
+            horizontal-stretch: 1;
+            text: root.text;
+            color: Theme.text;
+            font-size: 14px;
+            font-weight: 600;
+            wrap: word-wrap;
+            vertical-alignment: center;
+        }
+        Button { text: "Stop"; primary: true; clicked => { stop(); } }
+    }
+}
+
+// The other PC's screen, on the helper's PC.
+export component ViewerWindow inherits Window {
+    icon: @image-url("../assets/icon.png");
+    in property <string> name;
+    in property <image> picture;
+    in property <bool> control;
+    title: name + (control || phone ? "" : " (view only)");
+    preferred-width: 1280px;
+    preferred-height: 720px;
+    min-width: 320px;
+    min-height: 200px;
+    background: black;
+    callback moved(float, float);
+    callback button(int, bool);
+    callback wheel(float, float);
+    callback key(string, bool, bool);
+    callback released-all();
+    // A phone's screen: with its buttons below.
+    in property <bool> phone;
+    callback phone-button(int);
+    // A PC's screen: with these below.
+    in property <string> note;
+    callback next-monitor();
+    callback set-sound(bool);
+    callback get-clipboard();
+    callback send-clipboard();
+
+    property <float> ratio: picture.height > 0 ? picture.width / picture.height : 1;
+
+    if picture.width == 0: Text { text: "Waiting for the picture…"; color: white; }
+    VerticalLayout {
+    keys := FocusScope {
+        vertical-stretch: 1;
+        changed has-focus => { if (!self.has-focus) { released-all(); } }
+        // Ctrl+Alt together is AltGr: that types a character, it is no shortcut.
+        key-pressed(e) => { key(e.text, true, e.modifiers.meta || e.modifiers.control != e.modifiers.alt); accept }
+        key-released(e) => { key(e.text, false, false); accept }
+        Image {
+            width: min(parent.width, parent.height * ratio);
+            height: self.width / ratio;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            source: picture;
+            image-fit: fill;
+            accessible-role: image;
+            accessible-label: name;
+            TouchArea {
+                pointer-event(e) => {
+                    moved(self.mouse-x / self.width, self.mouse-y / self.height);
+                    if (e.kind == PointerEventKind.down) {
+                        keys.focus();
+                    }
+                    if (e.kind == PointerEventKind.down || e.kind == PointerEventKind.up) {
+                        if (e.button == PointerEventButton.left) { button(0, e.kind == PointerEventKind.down); }
+                        if (e.button == PointerEventButton.right) { button(1, e.kind == PointerEventKind.down); }
+                        if (e.button == PointerEventButton.middle) { button(2, e.kind == PointerEventKind.down); }
+                    }
+                    if (e.kind == PointerEventKind.cancel) { released-all(); }
+                }
+                scroll-event(e) => { wheel(e.delta-x / 1px, e.delta-y / 1px); accept }
+            }
+        }
+    }
+    if !phone && picture.width > 0: HorizontalLayout {
+        padding: 6px;
+        spacing: 8px;
+        Button { text: "Next monitor"; clicked => { next-monitor(); keys.focus(); } }
+        Button {
+            text: "Sound";
+            checkable: true;
+            clicked => { set-sound(self.checked); keys.focus(); }
+        }
+        if control: Button { text: "Get what is copied there"; clicked => { get-clipboard(); keys.focus(); } }
+        if control: Button { text: "Send what is copied here"; clicked => { send-clipboard(); keys.focus(); } }
+        Text {
+            horizontal-stretch: 1;
+            text: note;
+            color: #eef0f5;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+    if phone: HorizontalLayout {
+        alignment: center;
+        padding: 6px;
+        spacing: 8px;
+        Button { text: "Back"; clicked => { phone-button(1); keys.focus(); } }
+        Button { text: "Home"; clicked => { phone-button(2); keys.focus(); } }
+        Button { text: "Apps"; clicked => { phone-button(3); keys.focus(); } }
+        Button { text: "Notifications"; clicked => { phone-button(4); keys.focus(); } }
+    }
+    }
+    init => { keys.focus(); }
+}
+
+export component App inherits Window {
+    title: "BlueSync";
+    icon: @image-url("../assets/icon.png");
+    preferred-width: 960px;
+    preferred-height: 760px;
+    min-width: 720px;
+    min-height: 520px;
+    background: Theme.bg;
+
+    in property <[string]> sources;
+    in-out property <int> source-index;
+    in-out property <bool> theater;
+    in property <bool> has-cable;
+    in-out property <[Dev]> devices;
+    in property <bool> running;
+    in property <bool> clicks;
+    in property <bool> busy;
+    in property <string> message;
+    in property <string> error;
+    in property <string> hint;
+    in property <string> url;
+    in property <string> room-code;
+    in property <image> qr;
+    in property <string> receivers;
+    in property <string> chat;
+    in property <bool> more-addresses;
+    in property <string> version;
+    callback start-stop();
+    callback toggle(int, bool);
+    callback set-delay(int, float);
+    callback set-volume(int, float);
+    callback set-clicks(bool);
+    callback auto-align();
+    callback mode-changed();
+    callback get-cable();
+    callback next-address();
+    callback send-note(string);
+    callback share-screen();
+    in property <bool> casting;
+    callback toggle-cast();
+    callback cast-next-monitor();
+    in-out property <bool> autostart;
+    callback set-autostart(bool);
+
+    function pick-mode(t: bool) {
+        if (theater != t) {
+            theater = t;
+            mode-changed();
+        }
+    }
+
+    about := PopupWindow {
+        x: (root.width - self.width) / 2;
+        y: 80px;
+        width: 380px;
+        close-policy: close-on-click-outside;
+        Card {
+            Heading { text: "BlueSync " + version; }
+            Label { text: "Plays this laptop's sound in sync on Bluetooth devices, phones and other computers."; }
+            Dim { text: "Works with VB-CABLE by VB-Audio (www.vb-cable.com), which is donationware. Based in part on the work of the Independent JPEG Group."; }
+            AboutSlint { preferred-height: 90px; }
+        }
+    }
+
+    VerticalLayout {
+        padding: 18px;
+        spacing: 14px;
+
+        HorizontalLayout {
+            spacing: 12px;
+            Image {
+                source: @image-url("../assets/icon.png");
+                width: 34px;
+                height: 34px;
+                accessible-role: none;
+            }
+            Text {
+                text: "BlueSync";
+                color: Theme.text;
+                font-size: 22px;
+                font-weight: 700;
+                vertical-alignment: center;
+            }
+            Rectangle { horizontal-stretch: 1; }
+            Button {
+                text: "Earphones";
+                primary: !theater;
+                enabled: !running;
+                clicked => { pick-mode(false); }
+            }
+            Button {
+                text: "Theater";
+                primary: theater;
+                enabled: !running;
+                clicked => { pick-mode(true); }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            CheckBox {
+                text: "Start with Windows";
+                checked <=> autostart;
+                toggled => { set-autostart(self.checked); }
+            }
+            Button { text: "Share screen"; clicked => { share-screen(); } }
+            Button { text: "About"; clicked => { about.show(); } }
+        }
+
+        HorizontalLayout {
+            vertical-stretch: 1;
+            spacing: 14px;
+
+            Card {
+                horizontal-stretch: 1;
+                Heading { text: theater ? "Speakers on this laptop" : "Bluetooth devices"; }
+                Dim { text: hint; }
+                HorizontalLayout {
+                    spacing: 10px;
+                    Dim { text: "Capture sound from"; vertical-alignment: center; wrap: no-wrap; }
+                    ComboBox {
+                        horizontal-stretch: 1;
+                        model: sources;
+                        current-index <=> source-index;
+                        enabled: !running;
+                        accessible-label: "Capture sound from";
+                    }
+                }
+                if theater && !has-cable: HorizontalLayout {
+                    alignment: start;
+                    Button { text: "Get VB-CABLE (free, opens the website)"; clicked => { get-cable(); } }
+                }
+                ScrollView {
+                    vertical-stretch: 1;
+                    min-height: 120px;
+                    VerticalLayout {
+                        alignment: start;
+                        spacing: 8px;
+                        padding-right: 12px;
+                        if devices.length == 0: Dim { text: "No sound devices found. Connect one in Windows; it appears here by itself."; }
+                        for d[i] in devices: DeviceRow {
+                            dev <=> d;
+                            theater: root.theater;
+                            running: root.running;
+                            is-source: i == root.source-index;
+                            toggled(on) => { root.toggle(i, on); }
+                            delay-changed(v) => { root.set-delay(i, v); }
+                            volume-changed(v) => { root.set-volume(i, v); }
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    alignment: start;
+                    spacing: 8px;
+                    Button {
+                        text: clicks ? "Stop test clicks" : "Test clicks";
+                        enabled: running && !busy;
+                        clicked => { set-clicks(!clicks); }
+                    }
+                    Button {
+                        text: busy ? "Measuring, keep quiet…" : "Auto-align with mic";
+                        enabled: running && !busy;
+                        clicked => { auto-align(); }
+                    }
+                }
+            }
+
+            if theater: Card {
+                width: 350px;
+                ScrollView {
+                    vertical-stretch: 1;
+                    VerticalLayout {
+                        alignment: start;
+                        spacing: 10px;
+                        padding-right: 12px;
+                        Heading { text: "Phones and computers"; }
+                        if url == "": Dim { text: "Press Start to get a QR code. Everyone on the same Wi-Fi can join with it."; }
+                        if url != "": VerticalLayout {
+                            spacing: 10px;
+                            HorizontalLayout {
+                                alignment: center;
+                                Image {
+                                    source: qr;
+                                    width: 210px;
+                                    height: 210px;
+                                    image-rendering: pixelated;
+                                    accessible-role: image;
+                                    accessible-label: "QR code to join";
+                                }
+                            }
+                            Text {
+                                text: "Room code " + room-code;
+                                color: Theme.text;
+                                font-size: 24px;
+                                font-weight: 700;
+                                horizontal-alignment: center;
+                            }
+                            Label { text: "Scan it, or open " + url + " and tap Start."; }
+                            if more-addresses: HorizontalLayout {
+                                alignment: start;
+                                Button { text: "Doesn't open? Try another address"; clicked => { next-address(); } }
+                            }
+                            Dim { text: receivers; }
+                            Rectangle { height: 1px; background: Theme.line; }
+                            HorizontalLayout {
+                                alignment: start;
+                                spacing: 8px;
+                                Button {
+                                    text: casting ? "Stop showing my screen" : "Show my screen on the phones";
+                                    clicked => { toggle-cast(); }
+                                }
+                                if casting: Button { text: "Next monitor"; clicked => { cast-next-monitor(); } }
+                            }
+                            Dim { text: "Everyone with the room code sees everything on that monitor. It is sent unencrypted, so use a Wi-Fi you trust."; }
+                            Rectangle { height: 1px; background: Theme.line; }
+                            Heading { text: "Messages"; }
+                            if chat == "": Dim { text: "A message pops up on every connected device."; }
+                            if chat != "": Label { text: chat; }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                note := LineEdit {
+                                    horizontal-stretch: 1;
+                                    placeholder-text: "Message to everyone";
+                                    accepted(t) => { send-note(t); self.text = ""; }
+                                }
+                                Button { text: "Send"; clicked => { send-note(note.text); note.text = ""; } }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 16px;
+            VerticalLayout {
+                alignment: center;
+                Button {
+                    width: 150px;
+                    height: 44px;
+                    text: running ? "Stop" : "Start";
+                    primary: true;
+                    enabled: !busy;
+                    clicked => { start-stop(); }
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 4px;
+                if error != "": Label { text: error; color: Theme.bad; }
+                if message != "": Label { text: message; }
+                if error == "" && message == "": Dim {
+                    text: running ? "Playing. This laptop's own speakers are handled by BlueSync until you press Stop." : "Ready.";
+                }
+            }
+        }
+    }
+}
