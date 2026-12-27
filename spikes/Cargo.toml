@@ -1,0 +1,3 @@
+[workspace]
+resolver = "3"
+members = ["s1_muted_loopback", "s2_multi_bt"]
