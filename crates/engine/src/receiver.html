@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#14171d"><title>BlueSync</title>
+<style>
+:root{color-scheme:dark;--bg:#14171d;--card:#1e222b;--line:#323844;--text:#eef0f5;--dim:#a3abbb;--go:#0b8468;--on:#3ecfa8}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,sans-serif}
+main{max-width:30rem;margin:auto;padding:1.25rem 1rem 3rem;display:grid;gap:.9rem}
+h1{font-size:1.4rem;margin:0}h2{font-size:1rem;margin:0 0 .6rem}p{margin:0}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:1rem}
+label{display:block;color:var(--dim);font-size:.9rem}label+label{margin-top:.8rem}
+input:not([type=range]){width:100%;margin-top:.25rem;padding:.7rem .8rem;font:inherit;color:var(--text);
+background:var(--bg);border:1px solid var(--line);border-radius:8px}
+#code{font-size:1.5rem;letter-spacing:.3em}
+input[type=range]{width:100%;height:2.2rem;margin:0;accent-color:var(--on)}
+button,.btn{display:inline-block;font:600 1rem system-ui,sans-serif;color:#fff;background:var(--go);border:0;border-radius:8px;
+padding:.75rem 1.1rem;text-decoration:none}
+:focus-visible{outline:3px solid var(--on);outline-offset:2px}
+#go{width:100%;font-size:1.15rem;padding:1rem;margin-top:1rem}#go.stop{background:#4a5263}
+#st{font-size:1.1rem}#st.playing{color:var(--on)}
+#say{display:flex;gap:.5rem}#say input{margin:0;min-width:0}
+.row{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.7rem}.quiet{background:#3b4252}
+small,.dim{color:var(--dim);font-size:.88rem}
+#pic{display:block;width:100%;border-radius:8px;background:#000}
+#pic.full{position:fixed;inset:0;z-index:8;height:100%;border-radius:0;object-fit:contain}
+#pop{position:fixed;inset:0 0 auto;z-index:9;padding:.6rem;display:grid;gap:.5rem;justify-items:center;pointer-events:none}
+#pop button{pointer-events:auto;width:100%;max-width:30rem;padding:1rem;font-size:1.15rem;text-align:left;color:#14171d;
+background:#fff;border-left:6px solid var(--go);overflow-wrap:anywhere;box-shadow:0 6px 24px #000a}
+</style></head><body>
+<div id="pop" role="alert"></div>
+<main>
+<h1>BlueSync</h1>
+<section>
+<p id="st" role="status">Tap Start, then keep this page open.</p>
+<div id="setup" style="margin-top:1rem">
+<label id="ask">Room code<input id="code" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="000000"></label>
+<label>Name of this phone<input id="who" maxlength="40" autocomplete="off" placeholder="Shown to the others"></label>
+</div>
+<button id="go">Start</button>
+</section>
+<section id="scrbox" hidden>
+<h2>The laptop's screen</h2>
+<canvas id="pic" role="img" aria-label="The laptop's screen"></canvas>
+<p class="row"><button id="big">Full screen</button><button id="hide" class="quiet">Hide</button></p>
+</section>
+<section>
+<label>Volume<input id="vol" type="range" min="0" max="1" step="0.01" value="0.8"></label>
+<label>Delay: <span id="dv">0</span> ms (move it if you hear an echo)<input id="dl" type="range" min="-200" max="300" step="5" value="0"></label>
+</section>
+<section>
+<h2>Message to everyone</h2>
+<form id="say"><input id="msg" maxlength="200" autocomplete="off" aria-label="Message to everyone" placeholder="Pops up on every device"><button>Send</button></form>
+</section>
+<section id="appbox" hidden>
+<h2>Play with the screen off</h2>
+<p class="dim">The Android app keeps playing when you lock the phone or use other apps.</p>
+<p class="row"><a class="btn" href="/app.apk">Get the app</a><a class="btn quiet" id="openapp" href="#">Open it</a></p>
+</section>
+<p><small id="tip">Sound stops if the screen turns off or you switch apps, so set a longer screen timeout. For the best sync use the phone's own speaker, not Bluetooth.</small></p>
+<details><summary class="dim">Connection details</summary><small id="info">Not connected.</small></details>
+</main>
+<script>
+// Same binary protocol as the desktop receiver (crates/net/src/proto.rs).
+let ctx, gain, ws, offset = null, best = [], delayMs = 250, adj = 0, nextT = 0;
+// needMs: smallest capture→ear delay this phone can play at (its audio output may be slow).
+// It is sent to the laptop, which then delays everyone, laptop speakers included, to match.
+let needMs = Math.min(+localStorage.bsNeed || 0, 800), n = { pong: 0, audio: 0, late: 0, played: 0 };
+// network delay (capture → arrival here), ms: latest and worst in the current 10 s window
+let netNow = 0, netWorst = 0, netWorstShown = 0;
+// lateness: since when every packet is late, the smallest lateness in that streak, and the
+// times of recent streaks
+let lateSince = 0, lateMin = 0, streaks = [];
+// The room code comes with the QR code's address (#123456), or is typed in.
+let room = null, retry;
+// ?screen=<delay ms>: opened by the Android app, which plays the sound itself; show only the picture.
+const only = /^\?screen=(-?\d{1,4})$/.exec(location.search);
+code.value = location.hash.slice(1); ask.hidden = /^\d{6}$/.test(code.value);
+const hasApk = false;  // the laptop sets this to true when it has the Android app to offer
+appbox.hidden = !(hasApk && /Android/.test(navigator.userAgent));
+openapp.onclick = () => { openapp.href = `bluesync://join?host=${location.hostname}&code=${code.value.trim()}`; if (room !== null) leave('Continued in the app.'); };
+onhashchange = () => location.reload();  // a new QR code opened in this tab
+who.value = localStorage.bsName || '';
+who.onchange = () => { localStorage.bsName = who.value; };
+if (localStorage.bsAdj) { dl.value = localStorage.bsAdj; adj = +dl.value; dv.textContent = adj; }
+go.onclick = () => {
+  if (room !== null) { leave('Stopped.'); return; }
+  if (!/^\d{6}$/.test(code.value.trim())) {
+    ask.hidden = false; code.focus(); st.textContent = 'Type the 6-digit room code shown on the laptop.'; return;
+  }
+  room = +code.value; history.replaceState(null, '', '#' + code.value.trim());  // survives a reload
+  go.textContent = 'Stop'; go.className = 'stop'; setup.hidden = true; st.textContent = 'Connecting…';
+  if (navigator.audioSession) navigator.audioSession.type = 'playback';  // iPhone: ignore the silent switch
+  ctx = new AudioContext({ latencyHint: 'playback' });
+  gain = ctx.createGain(); gain.connect(ctx.destination);
+  gain.gain.setValueAtTime(0, ctx.currentTime);                          // fade in
+  gain.gain.linearRampToValueAtTime(+vol.value, ctx.currentTime + 2);
+  ctx.resume();
+  navigator.wakeLock?.request('screen').catch(() => {});
+  connect();
+};
+function leave(why) {
+  if (scr) { scr.onclose = null; scr.close(); scr = null; } clearTimeout(scrRetry); screenOff();
+  ws.onclose = null; ws.close(); clearTimeout(retry);  // it must not reconnect by itself
+  ctx.close(); ctx = gain = null; room = null;
+  n = { pong: 0, audio: 0, late: 0, played: 0 };
+  go.textContent = 'Start'; go.className = ''; setup.hidden = false;
+  st.textContent = why; st.className = ''; info.textContent = 'Not connected.';
+}
+vol.oninput = () => {
+  if (!gain) return;
+  gain.gain.cancelScheduledValues(0); gain.gain.setTargetAtTime(+vol.value, ctx.currentTime, 0.05);
+};
+// back from a call or another app: wake the audio up again
+document.onvisibilitychange = () => {
+  if (!ctx || document.hidden) return;
+  ctx.resume(); lateSince = 0; nextT = 0;
+  navigator.wakeLock?.request('screen').catch(() => {});
+};
+dl.oninput = () => { adj = +dl.value; dv.textContent = adj; localStorage.bsAdj = adj; };
+const nowUs = () => BigInt(Math.round(performance.now() * 1000));
+function connect() {
+  ws = new WebSocket('ws://' + location.host + '/ws'); ws.binaryType = 'arraybuffer';
+  ws.onopen = () => {
+    st.textContent = 'Connected, syncing…';
+    offset = null; best = []; nextT = 0; lateSince = 0;  // the laptop may have restarted
+    for (let i = 0; i < 10; i++) setTimeout(() => ping(), i * 60); // settle the clock before playing
+  };
+  ws.onclose = () => {
+    st.className = ''; st.textContent = 'Disconnected, retrying… (if the laptop changed Wi-Fi, scan its QR code again)'; retry = setTimeout(connect, 1000);
+  };
+  ws.onmessage = e => handle(new DataView(e.data));
+}
+function ping(to = only ? scr : ws) {
+  if (!to || to.readyState !== 1 || room === null) return;
+  const ua = navigator.userAgent, kind = (/iPhone|iPad|Android|Windows|Mac|Linux/.exec(ua) || ['Browser'])[0];
+  const label = new TextEncoder().encode(who.value.trim() || kind);
+  const b = new Uint8Array(17 + label.length), d = new DataView(b.buffer);
+  d.setUint8(0, 2); d.setBigInt64(1, nowUs(), true); d.setUint32(9, Math.round(needMs), true);
+  d.setUint32(13, room, true);
+  b.set(label, 17); to.send(b);
+}
+setInterval(() => ping(), 250);
+say.onsubmit = e => {  // a message that pops up on every device
+  e.preventDefault();
+  const text = new TextEncoder().encode(msg.value.trim());
+  if (!text.length) return;
+  if (!ws || ws.readyState !== 1) { popUp('Not sent: tap Start and wait until connected'); return; }
+  const b = new Uint8Array(6 + text.length);  // name left empty: the laptop knows it
+  b[0] = 4; b.set(text, 6); ws.send(b); msg.value = '';
+};
+function popUp(text) {
+  const p = document.createElement('button');
+  p.textContent = text; p.onclick = () => p.remove(); setTimeout(() => p.remove(), 10000);
+  pop.append(p); while (pop.children.length > 4) pop.firstChild.remove();
+  navigator.vibrate?.(200);
+}
+setInterval(() => {  // live diagnostics
+  if (!ws || ws.readyState !== 1 || room === null) return;
+  st.textContent = ctx.state !== 'running' ? 'Paused by the phone: tap the page to continue'
+    : n.played ? 'Playing' : offset === null ? 'Connected, syncing clock…' : 'Connected, waiting for audio…';
+  st.className = ctx.state === 'running' && n.played ? 'playing' : '';
+  info.textContent = `(sync ${n.pong}, packets ${n.audio}, late ${n.late}` +
+    `, delay ${Math.max(delayMs, Math.round(needMs))} ms` +
+    (needMs > delayMs ? `, waiting for the laptop to reach ${Math.round(needMs)} ms)` : ')') +
+    ` | network ${Math.round(netNow)} ms, worst ${Math.round(Math.max(netWorst, netWorstShown))} ms` +
+    (ctx ? `, output ${Math.round((ctx.outputLatency || ctx.baseLatency || 0) * 1000)} ms` : '');
+}, 1000);
+setInterval(() => { netWorstShown = netWorst; netWorst = 0; }, 10000);
+document.onclick = () => { if (ctx && ctx.state !== 'running') ctx.resume(); };
+function ctxTimeAt(perfMs) {  // AudioContext time that is heard at performance time perfMs
+  if (ctx.getOutputTimestamp) { const t = ctx.getOutputTimestamp();
+    if (t.performanceTime) return t.contextTime + (perfMs - t.performanceTime) / 1000; }
+  return ctx.currentTime + (perfMs - performance.now()) / 1000 - (ctx.outputLatency || ctx.baseLatency || 0);
+}
+function syncClock(d) {
+  const t0 = Number(d.getBigInt64(1, true)), s = Number(d.getBigInt64(9, true)), t1 = Number(nowUs());
+  delayMs = d.getUint32(17, true);
+  best.push([t1 - t0, s - (t0 + t1) / 2]); if (best.length > 32) best.shift();
+  offset = best.reduce((a, b) => b[0] < a[0] ? b : a)[1];
+}
+function handle(d) {
+  if (!ctx) return;  // stopped
+  const type = d.getUint8(0);
+  if (type === 3) {
+    syncClock(d); n.pong++;
+    if (!scr) connectScreen();
+    return;
+  }
+  if (type === 5) {  // a wrong code, or the laptop's app was restarted and has a new one
+    leave('Wrong or old room code. Type the one shown on the laptop, or scan its QR code again.');
+    code.value = ''; ask.hidden = false; return;
+  }
+  if (type === 4) {
+    const s = i => new TextDecoder().decode(new Uint8Array(d.buffer, i[0], i[1] - i[0])), at = 6 + d.getUint8(5);
+    popUp(s([6, at]) + ': ' + s([at, d.byteLength])); return;
+  }
+  if (type !== 1) return;
+  n.audio++;
+  if (offset === null || best.length < 5) return;
+  if (ctx.state !== 'running') { nextT = 0; lateSince = 0; return; }
+  const time = Number(d.getBigInt64(9, true)), rate = d.getUint32(17, true), frames = d.getUint16(21, true);
+  netNow = performance.now() - (time - offset) / 1000; netWorst = Math.max(netWorst, netNow);
+  const playMs = Math.max(delayMs, needMs);  // laptop's delay, or ours until it catches up
+  const ideal = ctxTimeAt((time - offset) / 1000 + playMs + adj);
+  let when = Math.abs(ideal - nextT) < 0.02 ? nextT : ideal;  // stay contiguous unless 20 ms off
+  const lateBy = (ctx.currentTime + 0.01 - when) * 1000;       // 10 ms scheduling margin
+  if (lateBy > 0) { n.late++; nextT = 0; late(lateBy, playMs); return; }  // too late: drop
+  lateSince = 0;
+  n.played++;
+  const buf = ctx.createBuffer(2, frames, rate), L = buf.getChannelData(0), R = buf.getChannelData(1);
+  for (let i = 0; i < frames; i++) { L[i] = d.getInt16(23 + 4 * i, true) / 32767; R[i] = d.getInt16(25 + 4 * i, true) / 32767; }
+  const src = ctx.createBufferSource(); src.buffer = buf;
+  // steer toward the ideal time: 10 ms off → 0.3% faster/slower (≈3 ms/s), no audible pitch
+  src.playbackRate.value = 1 + Math.max(-0.003, Math.min(0.003, (when - ideal) * 0.3));
+  src.connect(gain); src.start(when);
+  nextT = when + frames / rate / src.playbackRate.value;
+}
+// Asking for more delay makes every device skip once, so do it only when it will help:
+// - late without a break for 0.7 s: this phone's output is too slow → cover the shortfall
+// - 4 short streaks within 30 s: the network keeps stalling → cover those too
+// A single stall is just one gap.
+function late(lateBy, playMs) {
+  if (document.hidden) return;
+  const now = performance.now();
+  if (!lateSince) {
+    lateSince = now; lateMin = lateBy;
+    streaks = streaks.filter(s => now - s.t < 30000); streaks.push({ t: now, by: lateBy });
+  }
+  lateMin = Math.min(lateMin, lateBy);
+  const s = streaks[streaks.length - 1]; if (s) s.by = Math.max(s.by, lateBy);
+  let more = 0;
+  const slowOutput = now - lateSince > 700;
+  if (slowOutput) more = lateMin + 100;
+  else if (streaks.length >= 4) more = Math.min(300, Math.max(...streaks.map(s => s.by))) + 50;
+  if (!more) return;
+  needMs = Math.min(1500, playMs + more);
+  if (slowOutput) localStorage.bsNeed = Math.round(needMs);  // a property of this phone; bad Wi-Fi isn't
+  lateSince = 0; streaks = [];
+}
+// ---- the laptop's screen (crates/engine/src/cast.rs) ----
+// Pictures wait in `shots` until the sound that belongs to them is heard.
+// Picture message: time, size, then the squares that changed.
+function readTiles(buf) {
+  const d = new DataView(buf), tiles = [];
+  for (let at = 13; at < d.byteLength;) {
+    const len = d.getUint32(at + 4, true);
+    tiles.push({ x: d.getUint16(at, true), y: d.getUint16(at + 2, true), jpeg: new Blob([new Uint8Array(buf, at + 8, len)], { type: 'image/jpeg' }) });
+    at += 8 + len;
+  }
+  return { t: Number(d.getBigInt64(1, true)), w: d.getUint16(9, true), h: d.getUint16(11, true), tiles };
+}
+function paint(shots) {  // several pictures at once: only the newest version of each square
+  const last = shots[shots.length - 1], newest = new Map();
+  for (const s of shots) if (s.w === last.w && s.h === last.h) for (const t of s.tiles) newest.set(t.x + ',' + t.y, t);
+  return Promise.all([...newest.values()].map(t => createImageBitmap(t.jpeg).then(b => ({ ...t, b })).catch(() => null))).then(all => {
+    if (pic.width !== last.w || pic.height !== last.h) { pic.width = last.w; pic.height = last.h; }
+    const c = pic.getContext('2d');
+    for (const t of all) if (t) { c.drawImage(t.b, t.x, t.y); t.b.close(); }
+  });
+}
+let scr = null, scrRetry, shots = [], drawing = false, owed = 0;
+function connectScreen() {
+  scr = new WebSocket('ws://' + location.host + '/screen'); scr.binaryType = 'arraybuffer';
+  owed = 0;
+  scr.onopen = () => ping(scr);
+  scr.onclose = () => { screenOff(); scrRetry = setTimeout(() => { scr = null; if (only) connectScreen(); }, 2000); };
+  scr.onmessage = e => {
+    const d = new DataView(e.data), type = d.getUint8(0);
+    if (type === 3 && only) syncClock(d);
+    if (type === 5 && only) { scr.onclose = null; st.textContent = 'The laptop has a new room code. Go back and join again.'; }
+    if (type === 7) screenOff();
+    if (type !== 6) return;
+    scrbox.hidden = false; st.hidden = !!only;
+    shots.push(readTiles(e.data));
+    owed++; askMore();
+  };
+}
+function askMore() {  // no pictures are sent while nobody looks
+  if (document.hidden || pic.hidden || !scr || scr.readyState !== 1) return;
+  for (; owed > 0; owed--) scr.send(new Uint8Array([0]));
+}
+function screenOff() {
+  shots = []; scrbox.hidden = true; st.hidden = false; pic.width = pic.width;  // clears it
+  if (only) st.textContent = 'The laptop is not showing its screen.'; else small();
+}
+function small() {
+  pic.classList.remove('full');
+  if (document.fullscreenElement) document.exitFullscreen();
+}
+(function draw() {
+  requestAnimationFrame(draw);
+  if (drawing) return;
+  const due = s => offset === null ? 0 : (s.t - offset) / 1000 + Math.max(delayMs, needMs) + adj;
+  const now = []; while (shots.length && due(shots[0]) <= performance.now() + 20) now.push(shots.shift());
+  if (!now.length) return;
+  drawing = true;
+  paint(now).catch(() => {}).finally(() => { drawing = false; });
+})();
+big.onclick = () => {
+  if (pic.hidden) hide.onclick();
+  pic.classList.add('full'); document.documentElement.requestFullscreen?.().catch(() => {});  // not on iPhone
+};
+pic.onclick = () => { if (!only) small(); };
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) small(); });
+document.addEventListener('visibilitychange', askMore);
+hide.onclick = () => { pic.hidden = !pic.hidden; hide.textContent = pic.hidden ? 'Show' : 'Hide'; askMore(); };
+if (only) {
+  document.querySelectorAll('section,h1,details,#tip').forEach(e => { if (!e.contains(st) && e !== scrbox) e.hidden = true; });
+  setup.hidden = go.hidden = true; pic.classList.add('full');
+  adj = +only[1]; room = +code.value; st.textContent = 'Connecting…'; connectScreen();
+}
+</script></body></html>
