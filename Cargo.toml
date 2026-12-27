@@ -1,0 +1,18 @@
+[workspace]
+resolver = "3"
+members = ["crates/engine", "crates/net", "crates/receiver", "crates/ui"]
+exclude = ["spikes"]
+
+# Small downloads. Unwinding stays on: Drop puts the user's sound settings back.
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+
+# Sound and pictures run all the time: speed counts there.
+[profile.release.package]
+engine.opt-level = 3
+net.opt-level = 3
+jpeg-encoder.opt-level = 3
+zune-jpeg.opt-level = 3
