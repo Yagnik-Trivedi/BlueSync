@@ -1,0 +1,69 @@
+# BlueSync hardware tests
+
+Run the app with `cargo run -p ui --release`. After every test press **Stop**, then check
+that the laptop speakers are unmuted and that your normal output device is selected again.
+Only one receiver page per phone, and never open the receiver page on the laptop itself.
+
+| # | Test | Needs | Steps | Pass when |
+|---|------|-------|-------|-----------|
+| T1 | Phone browser (Theater) | 1 phone, same Wi-Fi or hotspot | Theater mode, Capture from = laptop speakers, tick nothing, Start. Phone: open the QR address, tap Start, play a song on the laptop | Laptop silent, phone plays the song cleanly, no echo, status says Playing |
+| T2 | Restore on Stop | — | After T1, press Stop | Speakers unmuted, default output back as before |
+| T3 | Crash restore | — | Start, then end `bluesync.exe` in Task Manager; reopen the app | Speakers and default output restored |
+| T4 | One Bluetooth device (Earphone) | 1 BT device | Earphone mode, Capture from = speakers, tick the device, Start, play a song | Laptop silent, device plays cleanly, status Playing, 0 dropouts after 5 min |
+| T5 | Disconnect and rejoin | 1 BT device | During T4, turn the device off, wait 10 s, turn it on | Status goes Not connected, then Playing again by itself |
+| T6 | 2–3 BT devices in sync | 2–3 BT devices | Tick all, Start, Test clicks. Move delay sliders until the clicks sound like one click | Clicks line up; settings are kept after restarting the app |
+| T7 | Mic auto-align | 2+ BT devices | During T6, press Auto-align with mic, hold each device near the laptop mic | Delays change, clicks line up within about 10 ms |
+| T8 | Long run | 2–3 BT devices | Play music for 60 min | No growing drift, no cracks (with 2.4 GHz Wi-Fi off or on 5 GHz) |
+| T1b | Auto delay for slow phones | 1 phone | As T1, wait 30 s | Phone line: "delay N ms" with no "waiting for the laptop"; app shows Audio delay of about N ms |
+| T9 | Speakers + phones (Theater) | VB-Cable installed, 1 phone | Capture from = CABLE Input, tick laptop speakers (delay 0, it follows the phones), phone as in T1 | Laptop speakers and phone play together without an echo |
+| T10 | Desktop receiver | a 2nd PC | On it: `cargo run -p receiver --release`, during T1 | It plays in time with the phone; keeps playing after switching its output device |
+| T11 | Volume keys | — | During T1 or T4, press the laptop's volume and mute keys | Laptop is silent again within about a second |
+| T12 | Second copy | — | Start the app again while it runs | A box says it is already running; the first copy keeps playing |
+| T13 | Phone interruption | 1 phone | During T1, switch to another app for 10 s, come back (tap the page if it asks) | Sound continues in sync; other devices had no gap |
+| T14 | Late joiner | 2+ phones | Start one, then join another a minute later | In sync within a few seconds; at most one short gap on the others |
+| T15 | Remembered choices | — | Pick mode, source, devices, delays; close and reopen the app | All still set, separately for each mode |
+| T16 | Sleep and wake | 1 phone or BT device | Close and open the laptop lid during playback | Plays again by itself, or shows an error and Stop/Start fixes it |
+| T17 | Package | another PC | Run `scripts\package.ps1`, unzip there, run `bluesync.exe` | App opens without installing anything |
+| T18 | Shared Wi-Fi | router Wi-Fi, 1+ phone | Laptop and phones on the same router, all hotspots off; as T1 | As T1 |
+| T19 | Messages | 2 phones or a 2nd PC | During T1, send one from the app and one from a phone | Each pops up on every phone and PC; the phone's also on the laptop, above other windows; music has no gap |
+| T21 | Room code | 1 phone | Open the address without `#` and the digits; type a wrong code, then the right one. Then restart the app while the phone page is open | Wrong code: message and no sound. Right code: plays. After the restart the phone asks for the new code |
+| T22 | App design | — | Open the app in light and dark Windows mode, both modes, small and large window | Everything readable, nothing cut off |
+| T23 | Tray icon | — | Right-click the tray icon: Start, Stop, Open, Quit | Each works; Quit restores the sound |
+| T24 | Android app | 1 Android phone, the packaged app | On the phone page tap "Get the app", install, go back, "Open it", Start | Plays in sync with a phone that uses the page |
+| T25 | Screen off | 1 Android phone | During T24, lock the phone for 10 min; send a message | Keeps playing; the message pops up as a notification |
+| T26 | Installer | — | Extract the zip, run `Install.cmd`, start from the Start menu, then uninstall in Windows settings | Installs, starts and uninstalls cleanly |
+| T27 | See a screen | 2 Windows PCs, same Wi-Fi | A: Share screen, "Share my screen". B: enter address and code, untick control, Connect. A: "Only let them see" | A sees the question first and then the bar with Stop; B sees A's screen but its clicks do nothing |
+| T28 | Control a PC | 2 Windows PCs | Like T27 with control allowed: click, right-click, drag, scroll, type, Ctrl+C / Ctrl+V, arrows | Everything arrives; no key stays held after B clicks elsewhere |
+| T29 | Consent | 2 Windows PCs | A presses "Don't allow"; again with no answer for 60 s; again with 3 wrong codes; press Stop on the bar while B is connected | B never sees anything without consent; Stop cuts B off at once |
+| T30 | Screen on phones | 1 phone, then more | Theater, Start, join, "Show my screen on the phones", play a video with speech | Picture appears; lips match the sound; full screen and Hide work; no new sound gaps |
+| T31 | Screen off | 1 phone | During T30 press Stop on the bar; show again; press Stop in the app | The picture disappears at once each time |
+| T32 | Screen in the Android app | 1 Android phone | During T30, in the app: "See the laptop's screen" | Full-screen picture in time with the app's sound |
+| T33 | Pair a phone | PC and phone with Tailscale, same account | Tick "Let my paired phones use this PC", scan the QR code, Connect | PC asks and shows the phone's number; nothing is visible before "Pair this phone" |
+| T34 | PC from phone, far away | Phone on mobile data, Wi-Fi off | Open the page: click, drag, right click, scroll, zoom, type, Copy/Paste | Works without a question; the bar with Stop is on the PC's screen |
+| T35 | Cut off | As T34 | Press Stop on the bar; switch on again; press Remove | Phone is cut off at once both times; after Remove it must be paired again |
+| T36 | Phone from PC | Android phone with the app, Tailscale | "Let the PC control this phone", allow; tap, swipe, wheel, type, Back/Home/Apps, rotate | The window follows; Stop in the notification ends it at once |
+| T38 | Several monitors | PC with 2 monitors | "Next monitor" in PC to PC sharing, on the phone page and while casting | The other monitor appears and clicks land where they should |
+| T39 | Sound in remote control | As T34, then two PCs | Switch Sound on | The PC's sound is heard there and still on the PC; no growing delay |
+| T40 | Clipboard and files | As T34, then two PCs | Copy text, then two files, get them; send text and a file back | Text can be pasted; files are complete in Downloads\BlueSync; an existing name gets a number |
+| T41 | Start with Windows | PC only | Tick it, sign out and in | Only the tray icon appears, nothing plays; the icon opens the window; unticking removes it |
+| T42 | Phone as source | Android 10+ phone, 1 other device | "Start from this phone", play YouTube, volume down | The other device plays; messages arrive; Stop ends it |
+| T43 | Linux | Linux PC, 1 phone with the app | `bluesync-linux.sh build`, then `send`; Ctrl+C | Phone and the PC's own speakers play in sync; the normal output is back afterwards |
+| T37 | Without Tailscale | PC only | Tick the box with Tailscale off, then connect it | Says it is not connected, then continues by itself |
+| T20 | Laptop changes Wi-Fi | 2 networks, 1 phone | During T18, move laptop and phone to the other network, scan the new QR code | QR code changes within about 6 s and the phone plays again |
+
+Report for each: pass/fail, what you heard, and the status text shown in the app and on the phone.
+
+## Results
+
+- 2026-12-15 T1 pass: phone on its own hotspot, laptop silent, no echo, no gaps.
+  Phone page: network 35 ms (worst 132 ms), phone output latency 304 ms, page added +262 ms
+  on its own, 5 late packets of 15 538. Plays only while the page is open and in front (Android
+  pauses background tabs).
+- 2026-12-15 T2 pass: Stop unmuted the speakers and restored the default output.
+- 2026-12-15 T1 with 4 phones + a 2nd laptop (browser page) on one phone hotspot: all played
+  together. Devices that joined later were slightly off at first, and gaps came when the
+  delay was raised. Fixes: raise in one step with 100 ms headroom; stronger drift steering
+  (0.3%). Retest pending. Own laptop speakers silent as designed (no VB-Cable).
+- 2026-12-22: many fixes for expected problems were written without devices at hand (PLAN.md §8,
+  problems 19-31). Only the build and lint were run: **no unit tests and no hardware tests since
+  these changes**, nor since shared Wi-Fi and messages were added the same day. First run `cargo test`, then repeat T1 and T2, then the rest.
