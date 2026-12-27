@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#14171d"><meta name="mobile-web-app-capable" content="yes"><title>BlueSync PC</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#14171d;color:#eef0f5;font:16px/1.45 system-ui,sans-serif;overscroll-behavior:none}
+body{display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#start{margin:auto;padding:1.5rem;max-width:26rem}h1{font-size:1.4rem;margin:0 0 .5rem}
+#number{font-size:2.4rem;font-weight:700;letter-spacing:.15em;margin:.5rem 0}
+label{color:#a3abbb;font-size:.9rem}input{width:100%;margin:.25rem 0 1rem;padding:.7rem .8rem;font:inherit;color:inherit;background:#1e222b;border:1px solid #323844;border-radius:8px}
+button{font:600 .95rem system-ui,sans-serif;color:#fff;background:#3b4252;border:0;border-radius:8px;padding:.7rem .8rem;min-width:2.9rem}
+button.on,#go{background:#0b8468}#go{width:100%;padding:1rem}:focus-visible{outline:3px solid #3ecfa8}
+#view{flex:1;min-height:0;position:relative;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#pic{position:absolute;left:0;top:0;transform-origin:0 0}
+#keys{display:flex;gap:.4rem;padding:.4rem;overflow-x:auto;flex:none}
+#more{position:fixed;inset:0;z-index:5;background:#000a;display:grid;place-items:center;padding:1rem;overflow:auto}
+#more>div{background:#1e222b;border:1px solid #323844;border-radius:12px;padding:1rem;width:100%;max-width:30rem}
+#more p{margin:0 0 .7rem}.row{display:flex;flex-wrap:wrap;gap:.5rem}#got a{color:#3ecfa8;display:block;padding:.5rem 0;overflow-wrap:anywhere}
+#text{width:100%;font:inherit;color:inherit;background:#14171d;border:1px solid #323844;border-radius:8px;padding:.6rem;margin-bottom:.6rem}
+#type{position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;padding:0;border:0;font-size:16px}
+</style></head><body>
+<div id="start"><h1>Control this PC</h1><p id="st" role="status"></p><p id="number" hidden></p>
+<div id="form"><label>Name of this phone<input id="who" maxlength="40" autocomplete="off"></label><button id="go">Connect</button></div></div>
+<div id="view" hidden><canvas id="pic" role="img" aria-label="The PC's screen"></canvas></div>
+<div id="keys" hidden>
+<button id="kb">Keyboard</button><button id="rc">Right click</button><button data-k="27">Esc</button><button data-k="9">Tab</button>
+<button data-k="91">Win</button><button data-c="c">Copy</button><button data-c="v">Paste</button><button data-c="z">Undo</button><button data-k="46">Del</button>
+<button data-k="37" aria-label="Left">←</button><button data-k="38" aria-label="Up">↑</button><button data-k="40" aria-label="Down">↓</button><button data-k="39" aria-label="Right">→</button>
+<button id="mon">Next monitor</button><button id="snd">Sound</button><button id="clip">Clipboard, files</button>
+<button id="bye">Disconnect</button></div>
+<div id="more" hidden role="dialog" aria-label="Clipboard and files"><div>
+<p id="note" role="status">Copy something on the PC first (text, or files in Explorer), then get it here. Files you send go to Downloads\BlueSync on the PC.</p>
+<p class="row"><button id="take">Get what is copied on the PC</button></p><p id="got"></p>
+<textarea id="text" rows="5" aria-label="Text" placeholder="Text from the PC appears here, or write text for the PC"></textarea>
+<p class="row"><button id="copy">Copy to this phone</button><button id="put">Paste on the PC</button></p>
+<label>Send files to the PC<input id="files" type="file" multiple></label>
+<button id="done">Close</button></div></div>
+<textarea id="type" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Type on the PC" tabindex="-1"></textarea>
+<script>
+// Messages: crates/engine/src/access.rs. One finger: tap = click, hold = right click,
+// drag = drag. Two fingers: slide = scroll (or move the zoomed picture), pinch = zoom.
+let ws = null, wanted = false, retry, drawing = false, next = [];
+who.value = localStorage.bsName || (/iPhone|iPad|Android/.exec(navigator.userAgent) || ['Phone'])[0];
+st.textContent = 'Tap Connect. The first time, someone at the PC must allow it.';
+go.onclick = () => { localStorage.bsName = who.value; wanted = true; connect(); };
+bye.onclick = () => leave('Disconnected.');
+function connect() {
+  clearTimeout(retry);
+  st.textContent = 'Connecting…'; form.hidden = true;
+  const me = ws = new WebSocket('ws://' + location.host + '/remote'); ws.binaryType = 'arraybuffer';
+  ws.onopen = () => {
+    if (sound) snd.onclick();  // the PC forgot about it
+    const t = new TextEncoder().encode((localStorage.bsToken || '0'.repeat(64)) + (who.value.trim() || 'Phone'));
+    const b = new Uint8Array(1 + t.length); b[0] = 1; b.set(t, 1); ws.send(b);
+  };
+  ws.onclose = () => {
+    if (me !== ws) return;
+    show(false); st.textContent = 'Connection lost, trying again… Is the PC on, and Tailscale connected on both?';
+    if (wanted) retry = setTimeout(connect, 2000);
+  };
+  ws.onmessage = e => {
+    const d = new DataView(e.data), type = d.getUint8(0);
+    if (type === 1) localStorage.bsToken = new TextDecoder().decode(new Uint8Array(e.data, 1));
+    if (type === 2) leave('The PC did not allow it. You can ask again in a minute.');
+    if (type === 3) {
+      number.textContent = String(d.getUint32(1, true)).padStart(6, '0'); number.hidden = false;
+      st.textContent = 'Allow this phone on the PC. It must show the same number:';
+    }
+    if (type === 4) { number.hidden = true; st.textContent = 'Waiting for the picture…'; }
+    if (type === 5) leave('The PC ended the connection.');
+    if (type === 8) hear(d);
+    if (type === 16) { text.value = new TextDecoder().decode(new Uint8Array(e.data, 1)); note.textContent = 'Text copied on the PC:'; }
+    if (type === 17) {
+      const a = document.createElement('a'), id = new TextDecoder().decode(new Uint8Array(e.data, 1, 64));
+      a.textContent = 'Save ' + new TextDecoder().decode(new Uint8Array(e.data, 65)); a.href = '/file/' + id; a.download = ''; got.append(a);
+      note.textContent = 'Files copied on the PC (tap to save, within 10 minutes):';
+    }
+    if (type === 18) note.textContent = new TextDecoder().decode(new Uint8Array(e.data, 1));
+    if (type === 6) { next.push(readTiles(e.data)); draw(); }
+  };
+}
+function leave(why) {
+  wanted = false; clearTimeout(retry);
+  const old = ws; ws = null; if (old) old.close();
+  show(false); number.hidden = true; form.hidden = false; st.textContent = why;
+}
+function show(on) {
+  start.hidden = on; view.hidden = keys.hidden = !on;
+  if (!on) { next = []; type.blur(); more.hidden = true; }
+}
+const send = b => { if (ws && ws.readyState === 1) ws.send(b); };
+function input(kind, a = 0, b = 0) {
+  const d = new DataView(new ArrayBuffer(10));
+  d.setUint8(0, 3); d.setUint8(1, kind); d.setUint32(2, a, true); d.setUint32(6, b, true); send(d.buffer);
+}
+setInterval(() => send(new Uint8Array([9])), 3000);
+// Not looking: let go, so the PC doesn't stay open to a phone in a pocket.
+document.addEventListener('visibilitychange', () => {
+  if (!wanted) return;
+  if (document.hidden) { const old = ws; ws = null; clearTimeout(retry); if (old) old.close(); show(false); }
+  else connect();
+});
+function draw() {
+  if (drawing || !next.length) return;
+  const now = next, w = pic.width, h = pic.height; next = []; drawing = true;
+  paint(now).then(() => {
+    if (view.hidden && ws) show(true);
+    if (pic.width !== w || pic.height !== h) { zoom = 1; panX = panY = 0; }
+    place();
+  }).catch(() => {}).finally(() => { drawing = false; now.forEach(() => send(new Uint8Array([2]))); draw(); });
+}
+// Picture message: time, size, then the squares that changed.
+function readTiles(buf) {
+  const d = new DataView(buf), tiles = [];
+  for (let at = 13; at < d.byteLength;) {
+    const len = d.getUint32(at + 4, true);
+    tiles.push({ x: d.getUint16(at, true), y: d.getUint16(at + 2, true), jpeg: new Blob([new Uint8Array(buf, at + 8, len)], { type: 'image/jpeg' }) });
+    at += 8 + len;
+  }
+  return { t: Number(d.getBigInt64(1, true)), w: d.getUint16(9, true), h: d.getUint16(11, true), tiles };
+}
+function paint(shots) {  // several pictures at once: only the newest version of each square
+  const last = shots[shots.length - 1], newest = new Map();
+  for (const s of shots) if (s.w === last.w && s.h === last.h) for (const t of s.tiles) newest.set(t.x + ',' + t.y, t);
+  return Promise.all([...newest.values()].map(t => createImageBitmap(t.jpeg).then(b => ({ ...t, b })).catch(() => null))).then(all => {
+    if (pic.width !== last.w || pic.height !== last.h) { pic.width = last.w; pic.height = last.h; }
+    const c = pic.getContext('2d');
+    for (const t of all) if (t) { c.drawImage(t.b, t.x, t.y); t.b.close(); }
+  });
+}
+// ---- where the picture is ----
+let zoom = 1, panX = 0, panY = 0, scale = 1, left = 0, up = 0;
+function place() {
+  const W = view.clientWidth, H = view.clientHeight;
+  scale = Math.min(W / pic.width, H / pic.height) * zoom;
+  const w = pic.width * scale, h = pic.height * scale;
+  const fit = (pan, room, size) => size <= room ? (room - size) / 2 : Math.min(0, Math.max(room - size, (room - size) / 2 + pan));
+  left = fit(panX, W, w); up = fit(panY, H, h);
+  if (w > W) panX = left - (W - w) / 2; else panX = 0;
+  if (h > H) panY = up - (H - h) / 2; else panY = 0;
+  pic.style.transform = `translate(${left}px,${up}px) scale(${scale})`;
+}
+onresize = () => { if (!view.hidden) place(); };
+function moveTo(p) {
+  const r = view.getBoundingClientRect(), to = v => Math.round(Math.max(0, Math.min(1, v)) * 65535);
+  input(0, to((p.x - r.left - left) / (pic.width * scale)), to((p.y - r.top - up) / (pic.height * scale)));
+}
+const click = b => { input(1, b, 1); input(1, b, 0); };
+// ---- fingers ----
+const fingers = new Map(); let first = null, held = false, hold, two = null, right = false;
+rc.onclick = () => { right = !right; rc.className = right ? 'on' : ''; };
+view.onpointerdown = e => {
+  e.preventDefault(); view.setPointerCapture(e.pointerId);
+  const p = { x: e.clientX, y: e.clientY }; fingers.set(e.pointerId, p);
+  clearTimeout(hold);
+  if (fingers.size === 1) {
+    first = p;
+    hold = setTimeout(() => { if (first) { moveTo(first); click(1); first = null; navigator.vibrate?.(30); } }, 600);
+  } else {
+    first = null; if (held) { input(1, 0, 0); held = false; }
+    two = fingers.size === 2 ? { ...pair(), zooming: zoom > 1, rest: 0 } : null;
+  }
+};
+function pair() {
+  const [a, b] = [...fingers.values()];
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, gap: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
+}
+view.onpointermove = e => {
+  if (!fingers.has(e.pointerId)) return;
+  const p = { x: e.clientX, y: e.clientY }; fingers.set(e.pointerId, p);
+  if (two && fingers.size === 2) {
+    const now = pair();
+    if (!two.zooming && Math.abs(now.gap / two.gap - 1) > .15) two.zooming = true;
+    if (two.zooming) {
+      const old = zoom; zoom = Math.max(1, Math.min(6, zoom * now.gap / two.gap));
+      const r = view.getBoundingClientRect(), cx = now.x - r.left - r.width / 2, cy = now.y - r.top - r.height / 2;
+      panX = (panX - cx) * zoom / old + cx + now.x - two.x; panY = (panY - cy) * zoom / old + cy + now.y - two.y;
+      Object.assign(two, now); place();
+    } else {
+      two.rest += (now.y - two.y) * 4; two.y = now.y; two.x = now.x;
+      const step = Math.trunc(two.rest / 40) * 40; two.rest -= step;
+      if (step) input(2, 0, step & 0xffff);
+    }
+    return;
+  }
+  if (first && Math.hypot(p.x - first.x, p.y - first.y) > 10) {  // a drag begins where the finger came down
+    clearTimeout(hold); moveTo(first); input(1, 0, 1); held = true; first = null;
+  }
+  if (held) moveTo(p);
+};
+view.onpointerup = view.onpointercancel = e => {
+  if (!fingers.delete(e.pointerId)) return;
+  clearTimeout(hold);
+  if (held) { input(1, 0, 0); held = false; }
+  if (first && e.type === 'pointerup') { moveTo(first); click(right ? 1 : 0); if (right) rc.onclick(); }
+  first = null; if (fingers.size < 2) two = null;
+};
+view.oncontextmenu = e => e.preventDefault();
+// ---- keys ----
+keys.addEventListener('mousedown', e => { if (e.target.closest('button') && document.activeElement === type) e.preventDefault(); });
+const press = k => { input(3, k, 1); input(3, k, 0); };
+keys.onclick = e => {
+  const { k, c } = e.target.dataset;
+  if (k) press(+k);
+  if (c) { input(3, 17, 1); input(5, c.charCodeAt(0), 1); input(5, c.charCodeAt(0), 0); input(3, 17, 0); }
+};
+// The hidden field always holds some spaces, so that the phone's Backspace has something to delete.
+const PAD = ' '.repeat(20); let was = PAD;
+const reset = () => { type.value = was = PAD; type.setSelectionRange(PAD.length, PAD.length); };
+kb.onclick = () => { if (document.activeElement === type) type.blur(); else { type.focus(); reset(); } };
+type.onfocus = () => { kb.className = 'on'; }; type.onblur = () => { kb.className = ''; };
+type.oninput = e => {  // also handles autocorrect: remove what changed, type the new text
+  const now = [...type.value], old = [...was]; let i = 0;
+  while (i < now.length && i < old.length && now[i] === old[i]) i++;
+  for (let n = old.length - i; n > 0; n--) press(8);
+  for (const c of now.slice(i)) if (c === '\n') press(13); else input(4, c.codePointAt(0));
+  was = type.value;
+  if (!e.isComposing && (was.length < 5 || was.length > 200 || was.endsWith('\n'))) reset();
+};
+type.onkeydown = e => {  // a real keyboard on the phone or tablet
+  const k = { Escape: 27, Tab: 9, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Delete: 46, Home: 36, End: 35, PageUp: 33, PageDown: 34 }[e.key];
+  if (k) { e.preventDefault(); press(k); }
+};
+// ---- monitors, sound, clipboard, files ----
+mon.onclick = () => send(new Uint8Array([7]));
+let sound = null, nextT = 0;
+snd.onclick = () => {
+  if (sound) { sound.close(); sound = null; } else { sound = new AudioContext(); sound.resume(); nextT = 0; }
+  snd.className = sound ? 'on' : ''; send(new Uint8Array([8, sound ? 1 : 0]));
+};
+function hear(d) {
+  if (!sound || sound.state !== 'running') return;
+  const rate = d.getUint32(1, true), n = (d.byteLength - 5) >> 1, now = sound.currentTime;
+  if (nextT > now + .6) return;                 // piled up after a stall: skip
+  if (nextT < now + .02) nextT = now + .15;     // start again with a reserve
+  const b = sound.createBuffer(1, n, rate), c = b.getChannelData(0);
+  for (let i = 0; i < n; i++) c[i] = d.getInt16(5 + 2 * i, true) / 32768;
+  const s = sound.createBufferSource(); s.buffer = b; s.connect(sound.destination); s.start(nextT); nextT += n / rate;
+}
+clip.onclick = () => { more.hidden = false; };
+done.onclick = () => { more.hidden = true; };
+take.onclick = () => { got.textContent = ''; note.textContent = 'Asking the PC…'; send(new Uint8Array([16])); };
+copy.onclick = () => { text.select(); note.textContent = document.execCommand('copy') ? 'Copied to this phone.' : 'Hold the text to copy it.'; };
+put.onclick = () => {
+  const t = new TextEncoder().encode(text.value); if (!t.length) return;
+  if (t.length > 200000) { note.textContent = 'Too long: send it as a file.'; return; }
+  const b = new Uint8Array(1 + t.length); b[0] = 17; b.set(t, 1); send(b); more.hidden = true;
+};
+files.onchange = async () => {
+  for (const f of files.files) {
+    note.textContent = `Sending ${f.name}…`;
+    try {
+      const r = await fetch('/file?name=' + encodeURIComponent(f.name), { method: 'POST', body: f, headers: { 'X-Token': localStorage.bsToken } });
+      note.textContent = await r.text(); if (!r.ok) break;
+    } catch { note.textContent = `${f.name} was not sent: connection lost.`; break; }
+  }
+  files.value = '';
+};
+// Keep the keyboard from covering the picture.
+visualViewport?.addEventListener('resize', () => { document.body.style.height = visualViewport.height + 'px'; scrollTo(0, 0); if (!view.hidden) place(); });
+if (localStorage.bsToken) go.onclick();
+</script></body></html>
