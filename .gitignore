@@ -1,0 +1,17 @@
+/target/
+**/target/
+/dist/
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/local.properties
+*.pdb
+*.exe
+.vs/
+.vscode/
+*.user
+*.log
+Cargo.lock.bak
+
+# Third-party installers kept locally, not committed
+/_external/
