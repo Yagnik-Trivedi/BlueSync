@@ -11,7 +11,7 @@ use slint::{Image, Model, ModelRc, Rgb8Pixel, SharedPixelBuffer, SharedString, T
 
 const NET_DELAY_MS: f64 = 250.0; // phones are heard this long after capture
 const TOAST_LINES: usize = 4;
-const CHAT_LINES: usize = 8;
+const CHAT_LINES: usize = 50;
 const TOAST_TICKS: u32 = 20; // of the 500 ms timer: 10 s
 const VB_CABLE_URL: &str = "https://vb-audio.com/Cable/";
 
@@ -73,6 +73,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         toast_ticks: 0,
     }));
     refresh(&app, &devs, &mut st.borrow_mut());
+    count_chosen(&app, &devs);
     app.set_hint(hint(theater, &st.borrow().outputs).into());
     share::on_close(app.window(), || {
         let _ = slint::quit_event_loop(); // an open toast must not keep the app running
@@ -132,17 +133,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
     });
-    let share = share::Share::new();
+    let share = share::Share::new(&app);
     share::resume(&share);
-    app.on_share_screen({
-        let share = share.clone();
-        move || share::open(&share)
-    });
-    let rooms = room::new();
-    app.on_online_room({
-        let rooms = rooms.clone();
-        move || room::open(&rooms)
-    });
+    let rooms = room::new(&app);
     app.on_get_cable(|| platform::open_url(VB_CABLE_URL));
     {
         let w = app.as_weak();
@@ -166,10 +159,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
     app.on_toggle({
-        let (st, devs) = (st.clone(), devs.clone());
+        let (w, st, devs) = (app.as_weak(), st.clone(), devs.clone());
         move |i, on| {
             update(&devs, i, |d| d.on = on);
             remember(&devs, &mut st.borrow_mut());
+            if let Some(app) = w.upgrade() {
+                count_chosen(&app, &devs);
+            }
         }
     });
     app.on_set_delay({
@@ -260,7 +256,6 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 if let Some(app) = w.upgrade() {
                     ticks += 1;
                     let from_room = rooms2.borrow_mut().tick();
-                    app.set_room_open(rooms2.borrow().is_open());
                     tick(&app, &devs, &mut st.borrow_mut(), ticks, from_room);
                     if let Some(tray) = tray_weak.as_ref().and_then(|t| t.upgrade()) {
                         tray.set_running(app.get_running());
@@ -351,13 +346,22 @@ fn cast_text(phones: u32) -> String {
     }
 }
 
+/// Counts the ticked devices for the headline; the capture source does not play.
+fn count_chosen(app: &App, devs: &VecModel<Dev>) {
+    let source = app.get_source_index() as usize;
+    let chosen = (devs.iter().enumerate()).filter(|(i, d)| d.on && *i != source);
+    app.set_chosen(chosen.count() as i32);
+}
+
 /// Adds messages to the list in the window, keeping the last few.
 fn add_chat(app: &App, notes: &[(String, String)]) {
-    let chat = app.get_chat();
-    let mut lines: Vec<String> = chat.lines().map(String::from).collect();
-    lines.extend(notes.iter().map(|(name, text)| format!("{name}: {text}")));
+    let mut lines: Vec<ChatLine> = app.get_chat().iter().collect();
+    lines.extend(notes.iter().map(|(who, text)| ChatLine {
+        who: who.into(),
+        text: text.into(),
+    }));
     let from = lines.len().saturating_sub(CHAT_LINES);
-    app.set_chat(lines[from..].join("\n").into());
+    app.set_chat(ModelRc::new(VecModel::from(lines.split_off(from))));
 }
 
 fn update(devs: &VecModel<Dev>, i: i32, f: impl FnOnce(&mut Dev)) {
@@ -451,13 +455,13 @@ fn rows(s: &State) -> Vec<Dev> {
 fn hint(theater: bool, outputs: &[platform::Output]) -> String {
     if let (true, Some(cable)) = (theater, outputs.iter().find(|o| o.is_cable())) {
         format!(
-            "To play here too, capture from \"{}\" and tick the speakers. They follow the phones by themselves; use the delay only to fine-tune by ear (Bluetooth speakers need a negative one).",
+            "To play here too, capture from \"{}\" and use the speakers. They follow the phones by themselves; use the delay only to fine-tune by ear (Bluetooth speakers need a negative one).",
             cable.name
         )
     } else if theater {
         "Only the phones play; the laptop stays silent. To play here too, install VB-CABLE.".into()
     } else {
-        "Tick up to 5 devices and press Start. The laptop itself stays silent. Line them up once with test clicks or the mic; BlueSync remembers it.".into()
+        "Choose up to 5 devices and press Start. The laptop itself stays silent. Line them up once with test clicks or the mic; BlueSync remembers it.".into()
     }
 }
 
@@ -494,6 +498,7 @@ fn start_stop(app: &App, devs: &VecModel<Dev>, s: &mut State) {
         app.set_running(false);
         app.set_clicks(false);
         app.set_url(SharedString::new());
+        app.set_phones(ModelRc::default());
         app.set_error(SharedString::new());
         for i in 0..devs.row_count() {
             update(devs, i as i32, |d| {
@@ -533,7 +538,7 @@ fn start_stop(app: &App, devs: &VecModel<Dev>, s: &mut State) {
         });
     }
     if outs.is_empty() && !theater {
-        app.set_message("Tick at least one device.".into());
+        app.set_message("Use at least one device: press Use it below its bar.".into());
         return;
     }
     if outs.len() > engine::session::MAX_OUTPUTS {
@@ -584,6 +589,7 @@ fn tick(
     from_room: Vec<(String, String)>,
 ) {
     save(s);
+    count_chosen(app, devs);
     let result = s.aligned.as_ref().and_then(|rx| match rx.try_recv() {
         Ok(r) => Some(r),
         Err(mpsc::TryRecvError::Empty) => None,
@@ -655,8 +661,12 @@ fn tick(
     let mut rx = if names.is_empty() {
         "No phones connected yet. If the page doesn't open: put the phone on the same Wi-Fi as the laptop, and allow BlueSync in Windows Firewall (private and public networks). Guest, hotel and office Wi-Fi often block devices from reaching each other: use another Wi-Fi or a hotspot there.".to_string()
     } else {
-        format!("Connected: {}", names.join(", "))
+        "Phones keep their own volume.".into()
     };
+    let names: Vec<SharedString> = names.iter().map(SharedString::from).collect();
+    if !app.get_phones().iter().eq(names.iter().cloned()) {
+        app.set_phones(ModelRc::new(VecModel::from(names)));
+    }
     if let Some(d) = sess.network_delay_ms() {
         rx += &format!("\nAudio delay: {d} ms");
         if f64::from(d) > NET_DELAY_MS {

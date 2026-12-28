@@ -1,4 +1,4 @@
-//! Window of the online room (engine::room): open one, run it, or join one by its code.
+//! Page of the online room (engine::room): open one, run it, or join one by its code.
 
 use std::cell::RefCell;
 use std::process::Command;
@@ -7,17 +7,16 @@ use std::sync::mpsc;
 
 use engine::room::{self, Room, View};
 use engine::{clip, platform};
-use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, ModelRc, SharedString, VecModel, Weak};
 
-use crate::{ChatLine, RoomWindow, ShareBar, qr_image, share};
+use crate::{App, ChatLine, RoomUi, ShareBar, qr_image, share};
 
 const CLOUDFLARED_URL: &str = "https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/";
 
 type Shared = Rc<RefCell<Rooms>>;
 
-#[derive(Default)]
 pub struct Rooms {
-    win: Option<RoomWindow>,
+    win: Weak<App>,
     room: Option<Room>,
     shown: Option<View>,
     /// On screen exactly while the guests see this one.
@@ -25,23 +24,19 @@ pub struct Rooms {
     found: Option<mpsc::Receiver<Result<String, String>>>,
 }
 
-pub fn new() -> Shared {
-    Shared::default()
+pub fn new(app: &App) -> Shared {
+    let rooms = Rc::new(RefCell::new(Rooms {
+        win: app.as_weak(),
+        room: None,
+        shown: None,
+        bar: None,
+        found: None,
+    }));
+    connect(&rooms, &app.global::<RoomUi>());
+    rooms
 }
 
-pub fn open(rooms: &Shared) {
-    if rooms.borrow().win.is_none() {
-        let Ok(win) = RoomWindow::new() else { return };
-        connect(rooms, &win);
-        rooms.borrow_mut().win = Some(win);
-    }
-    if let Some(w) = &rooms.borrow().win {
-        w.window().set_minimized(false);
-        let _ = w.show();
-    }
-}
-
-fn connect(rooms: &Shared, win: &RoomWindow) {
+fn connect(rooms: &Shared, win: &RoomUi) {
     let on = |f: fn(&mut Rooms, &Shared)| {
         let r = rooms.clone();
         move || f(&mut r.borrow_mut(), &r)
@@ -120,7 +115,8 @@ fn connect(rooms: &Shared, win: &RoomWindow) {
 
 impl Rooms {
     fn note(&self, text: &str) {
-        if let Some(w) = &self.win {
+        if let Some(w) = self.win.upgrade() {
+            let w = w.global::<RoomUi>();
             w.set_note(text.into());
         }
     }
@@ -130,14 +126,11 @@ impl Rooms {
         Some(format!("{link}/#{:06}", self.room.as_ref()?.code()))
     }
 
-    pub fn is_open(&self) -> bool {
-        self.room.is_some()
-    }
-
     fn start(&mut self) {
         match Room::open() {
             Ok(room) => {
-                if let Some(w) = &self.win {
+                if let Some(w) = self.win.upgrade() {
+                    let w = w.global::<RoomUi>();
                     w.set_code(format!("{:06}", room.code()).into());
                     w.set_open(true);
                     w.set_locked(false);
@@ -154,7 +147,8 @@ impl Rooms {
         self.room = None;
         self.shown = None;
         self.hide_screen();
-        if let Some(w) = &self.win {
+        if let Some(w) = self.win.upgrade() {
+            let w = w.global::<RoomUi>();
             w.set_open(false);
         }
         self.note("");
@@ -167,7 +161,8 @@ impl Rooms {
         if let Some(bar) = self.bar.take() {
             let _ = bar.hide();
         }
-        if let Some(w) = &self.win {
+        if let Some(w) = self.win.upgrade() {
+            let w = w.global::<RoomUi>();
             w.set_casting(false);
         }
     }
@@ -190,7 +185,8 @@ impl Rooms {
         }
         room.cast().set_on(true);
         self.bar = Some(bar);
-        if let Some(w) = &self.win {
+        if let Some(w) = self.win.upgrade() {
+            let w = w.global::<RoomUi>();
             w.set_casting(true);
         }
     }
@@ -221,7 +217,8 @@ impl Rooms {
         let old_link = self.link();
         self.shown = Some(v.clone());
         let link = self.link();
-        let Some(w) = &self.win else { return };
+        let Some(w) = self.win.upgrade() else { return };
+        let w = w.global::<RoomUi>();
         if link != old_link {
             w.set_qr(link.as_deref().map(qr_image).unwrap_or_default());
             w.set_link(link.unwrap_or_default().into());

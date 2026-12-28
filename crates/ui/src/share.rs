@@ -1,4 +1,4 @@
-//! Windows for screen sharing: sharing this PC (with consent) and helping on another one.
+//! Screen sharing: sharing this PC (with consent) and helping on another one.
 
 use std::cell::RefCell;
 use std::collections::BTreeSet;
@@ -14,10 +14,10 @@ use engine::{platform, store};
 use slint::platform::Key;
 use slint::{
     CloseRequestResponse, ComponentHandle, Image, LogicalSize, ModelRc, PhysicalPosition,
-    PlatformError, Rgb8Pixel, SharedPixelBuffer, SharedString, Timer, TimerMode, VecModel,
+    PlatformError, Rgb8Pixel, SharedPixelBuffer, SharedString, Timer, TimerMode, VecModel, Weak,
 };
 
-use crate::{AskWindow, ShareBar, ShareWindow, ViewerWindow, qr_image};
+use crate::{App, AskWindow, ShareBar, ShareUi, ViewerWindow, qr_image};
 
 const TICK: Duration = Duration::from_millis(33);
 const WHEEL_PER_PX: f32 = 2.0; // Slint: 60 px a notch, Windows: 120
@@ -30,9 +30,8 @@ const MAX_PATH: usize = 200;
 
 type Shared = Rc<RefCell<Share>>;
 
-#[derive(Default)]
 pub struct Share {
-    win: Option<ShareWindow>,
+    win: Weak<App>,
     host: Option<Hosting>,
     view: Option<Viewing>,
     access: Option<Anywhere>,
@@ -78,8 +77,16 @@ struct Viewing {
 }
 
 impl Share {
-    pub fn new() -> Shared {
-        Shared::default()
+    pub fn new(app: &App) -> Shared {
+        let share = Rc::new(RefCell::new(Share {
+            win: app.as_weak(),
+            host: None,
+            view: None,
+            access: None,
+            timer: Timer::default(),
+        }));
+        connect(&share, &app.global::<ShareUi>());
+        share
     }
 
     /// On quit. Waits briefly, so that keys a helper holds down are let go.
@@ -102,50 +109,38 @@ impl Share {
     }
 }
 
-/// Opens the screen sharing window.
-pub fn open(share: &Shared) {
-    if share.borrow().win.is_none() {
-        let Ok(win) = ShareWindow::new() else { return };
-        let s = share.clone();
-        win.on_share(move || {
-            let r = start_host(&s);
-            if let (Err(e), Some(w)) = (r, &s.borrow().win) {
-                w.set_host_status(format!("Could not start: {e}").into());
-            }
-        });
-        let s = share.clone();
-        win.on_stop_share(move || stop_host(&s));
-        let s = share.clone();
-        win.on_connect(move |addr, code, control| {
-            let r = start_view(&s, &addr, &code, control);
-            if let (Err(e), Some(w)) = (r, &s.borrow().win) {
-                w.set_viewer_status(e.into());
-            }
-        });
-        let s = share.clone();
-        win.on_disconnect(move || stop_view(&s));
-        let s = share.clone();
-        win.on_set_access(move |on| set_access(&s, on));
-        let s = share.clone();
-        win.on_unpair(move |i| {
-            if let Some(a) = &s.borrow().access
-                && let Some(d) = a.access.devices().get(i as usize)
-            {
-                let _ = a.access.remove(&d.token);
-            }
-        });
-        win.on_get_tailscale(|| platform::open_url(TAILSCALE_URL));
-        let s = &mut *share.borrow_mut();
-        win.set_access(s.access.is_some());
-        if let Some(a) = &mut s.access {
-            a.shown = None; // fill the new window in
+fn connect(share: &Shared, win: &ShareUi) {
+    let s = share.clone();
+    win.on_share(move || {
+        let r = start_host(&s);
+        if let (Err(e), Some(w)) = (r, s.borrow().win.upgrade()) {
+            let w = w.global::<ShareUi>();
+            w.set_host_status(format!("Could not start: {e}").into());
         }
-        s.win = Some(win);
-    }
-    if let Some(w) = &share.borrow().win {
-        w.window().set_minimized(false);
-        let _ = w.show();
-    }
+    });
+    let s = share.clone();
+    win.on_stop_share(move || stop_host(&s));
+    let s = share.clone();
+    win.on_connect(move |addr, code, control| {
+        let r = start_view(&s, &addr, &code, control);
+        if let (Err(e), Some(w)) = (r, s.borrow().win.upgrade()) {
+            let w = w.global::<ShareUi>();
+            w.set_viewer_status(e.into());
+        }
+    });
+    let s = share.clone();
+    win.on_disconnect(move || stop_view(&s));
+    let s = share.clone();
+    win.on_set_access(move |on| set_access(&s, on));
+    let s = share.clone();
+    win.on_unpair(move |i| {
+        if let Some(a) = &s.borrow().access
+            && let Some(d) = a.access.devices().get(i as usize)
+        {
+            let _ = a.access.remove(&d.token);
+        }
+    });
+    win.on_get_tailscale(|| platform::open_url(TAILSCALE_URL));
 }
 
 /// At app start: switches control from anywhere on again if it was on.
@@ -158,7 +153,8 @@ pub fn resume(share: &Shared) {
 fn set_access(share: &Shared, on: bool) {
     let _ = store::save_access(on);
     let s = &mut *share.borrow_mut();
-    if let Some(w) = &s.win {
+    if let Some(w) = s.win.upgrade() {
+        let w = w.global::<ShareUi>();
         w.set_access(on);
     }
     if on && s.access.is_none() {
@@ -181,7 +177,8 @@ fn set_access(share: &Shared, on: bool) {
         if let Some(p) = &a.phone {
             let _ = p.window.hide();
         }
-        if let Some(w) = &s.win {
+        if let Some(w) = s.win.upgrade() {
+            let w = w.global::<ShareUi>();
             w.set_access_url(SharedString::new());
             w.set_access_status(SharedString::new());
             w.set_paired(ModelRc::default());
@@ -232,7 +229,8 @@ fn tick_access(s: &mut Share, share: &Shared) {
         a.access.set_bar_up(a.bar.is_some());
     }
 
-    if let Some(w) = &s.win {
+    if let Some(w) = s.win.upgrade() {
+        let w = w.global::<ShareUi>();
         let now = (a.access.url(), a.access.error(), a.access.devices());
         if a.shown.as_ref() != Some(&now) {
             let (url, error, devices) = &now;
@@ -414,7 +412,8 @@ fn start_host(share: &Shared) -> Result<(), Box<dyn std::error::Error>> {
     on_close(bar.window(), move || stop_host(&s)); // never share without the bar
     let host = Host::start()?;
     let s = &mut *share.borrow_mut();
-    if let Some(w) = &s.win {
+    if let Some(w) = s.win.upgrade() {
+        let w = w.global::<ShareUi>();
         w.set_sharing(true);
         w.set_code(host.code.clone().into());
         w.set_addresses(Host::addresses().join("  or  ").into());
@@ -453,7 +452,8 @@ fn start_view(share: &Shared, addr: &str, code: &str, control: bool) -> Result<(
     window.set_name(format!("Screen of {addr}").into());
     connect_input(share, &window);
     let s = &mut *share.borrow_mut();
-    if let Some(w) = &s.win {
+    if let Some(w) = s.win.upgrade() {
+        let w = w.global::<ShareUi>();
         w.set_viewing(true);
         w.set_viewer_status("Connecting…".into());
     }
@@ -606,7 +606,8 @@ fn tick_host(s: &mut Share) {
     }
     h.shown = state.clone();
     let set_status = |text: String| {
-        if let Some(w) = &s.win {
+        if let Some(w) = s.win.upgrade() {
+            let w = w.global::<ShareUi>();
             w.set_host_status(text.into());
         }
     };
@@ -632,14 +633,16 @@ fn tick_host(s: &mut Share) {
             if show_bar(&h.bar, 0).is_err() {
                 h.host.stop(); // never share without the bar
             }
-            if let Some(w) = &s.win {
+            if let Some(w) = s.win.upgrade() {
+                let w = w.global::<ShareUi>();
                 w.set_code(SharedString::new()); // used up
             }
             set_status(text);
         }
         HostState::Ended(why) => {
             let _ = h.bar.hide();
-            if let Some(w) = &s.win {
+            if let Some(w) = s.win.upgrade() {
+                let w = w.global::<ShareUi>();
                 w.set_sharing(false);
             }
             set_status(why);
@@ -697,14 +700,16 @@ fn tick_view(s: &mut Share) {
         }
         ViewerState::Ended(why) => {
             let _ = window.hide();
-            if let Some(w) = &s.win {
+            if let Some(w) = s.win.upgrade() {
+                let w = w.global::<ShareUi>();
                 w.set_viewing(false);
             }
             s.view = None;
             why
         }
     };
-    if let Some(w) = &s.win {
+    if let Some(w) = s.win.upgrade() {
+        let w = w.global::<ShareUi>();
         w.set_viewer_status(text.into());
     }
 }

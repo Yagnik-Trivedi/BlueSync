@@ -254,3 +254,21 @@ Laptop screen + audio to phones in sync over the laptop hotspot. Plan: Windows G
 | 2026-12-28 | External service ntfy.sh to find a room by its 6-digit code, called with Windows' own `curl.exe` | A new address every time needs a lookup somewhere; free, no account, no https library in the app |
 | 2026-12-28 | IMA ADPCM for the room's sound instead of Opus | About 60 lines, no library, every browser; 384 kbit/s per guest. Opus if uploads are too slow |
 | 2026-12-28 | Engine command line program removed | The app replaced it; it is in the git history |
+
+## In progress (stopped 2026-12-28)
+
+Design to follow: https://claude.ai/artifact/TChhGrxjxYJi8Sdxz69tb3 (private). Colours are in `Theme` in `crates/ui/ui/app.slint`.
+
+Done: the PC app has the new design. Online room and Share screen are now tabs of the main window (`RoomUi`, `ShareUi`), not windows. Seen only as preview pictures with sample data; no tests run.
+
+Still to do:
+1. Web pages in the new look: `receiver.html`, `room.html`, `remote.html`.
+2. Android app in the new look (`MainActivity.java`): green top part, light panel with sections that open.
+3. Host an online room from the phone (nothing written yet):
+   - Same page and messages as `crates/engine/src/room.rs`; take `room.html` and `shared.js` into the APK at build time.
+   - Public address: cloudflared is too big for the APK. Use localhost.run over SSH with JSch (`com.github.mwiede:jsch:2.28.0`): user `nokey`, remote port 80, command `--output json`; the address is `data.address` of the event `run.localhost.tunnel.registered`, like `d84506fd3c9993.app.lhr.life`.
+   - It offers no nistp kex. Working set: `diffie-hellman-group14-sha256`, `rsa-sha2-512`, `aes256-ctr`, `hmac-sha2-256`. Pin the RSA host key `SHA256:FV8IMJ4IYjYUTnd6on7PqbRjaZf4c1EhhEBgeUdE94I` (published by them, matches the live one).
+   - The free tier is shared and slowed (`tunnel.notice`, stage `capped`), and its address can change. Plan: 32 kHz sound (256 kbit/s), 6 s delay, at most 10 guests, show the notice. Not known: whether it carries WebSockets well enough.
+   - Visitor address: last entry of `X-Forwarded-For`. `room.rs` must also accept `*.lhr.life` when it looks up a code.
+   - QR code with ZXing core 3.5.3; R8 on, keeping `com.jcraft.jsch.**`.
+4. Look at every screen, then update README, TESTING, the quick start in `scripts/package.ps1` (it still says "tick" and "delay sliders") and the decision log; rebuild the package.
