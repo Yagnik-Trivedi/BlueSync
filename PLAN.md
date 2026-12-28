@@ -1,7 +1,7 @@
 # BlueSync — Plan
 
-Last updated: 2026-12-22
-Status: **Windows app code-complete (Phases 1–5), gates open.** On hardware so far: phones in the browser (T1) and restore on Stop (T2) passed on 2026-12-15; everything else, including all fixes of 2026-12-22, is untested. See TESTING.md. Also built on 2026-12-22, untested: new design, tray icon, installer, Android app. Also built, untested: Android as the source, start with Windows, all monitors, sound/clipboard/files in remote control; Linux listener and sender as source, never compiled on Linux. Not built: own driver (v2, needs the driver kit and paid signing), Linux window. Built, untested: screen share PC to PC with remote control, and the laptop's screen on phones. Also built, untested: control from anywhere over Tailscale, PC from phone and Android phone from PC.
+Last updated: 2026-12-28
+Status: **Windows app code-complete (Phases 1–5), gates open.** On hardware so far: phones in the browser (T1) and restore on Stop (T2) passed on 2026-12-15; everything else, including all fixes of 2026-12-22, is untested. See TESTING.md. Also built on 2026-12-22, untested: new design, tray icon, installer, Android app. Also built, untested: Android as the source, start with Windows, all monitors, sound/clipboard/files in remote control; Linux listener and sender as source, never compiled on Linux. Not built: own driver (v2, needs the driver kit and paid signing), Linux window. Built, untested: screen share PC to PC with remote control, and the laptop's screen on phones. Also built, untested: control from anywhere over Tailscale, PC from phone and Android phone from PC. Built 2026-12-28, untested: online room over the internet; code simplified after an over-engineering audit.
 
 ---
 
@@ -158,7 +158,7 @@ With S1/S2, browsers think the audio device has almost no delay, so **video runs
 
 ### Phase 1 — Engine (Earphone mode, CLI)
 Capture → ring buffer → up to 5 outputs with delay + drift correction.
-CLI: `cargo run -p engine --release -- 2 4+35 5+10` (output numbers, optional `+ms` extra delay each). Capture = default device loopback (S1: laptop speakers as default, muted). Each output keeps capture→speaker buffering at `60 ms + extra`, steered by a resampler (±0.1%); larger errors are fixed by skipping. Warns on 2.4 GHz Wi-Fi and above 3 outputs; caps each output's Windows volume at 50% and fades in.
+CLI (removed 2026-12-28, the app does all of it): `cargo run -p engine --release -- 2 4+35 5+10` (output numbers, optional `+ms` extra delay each). Capture = default device loopback (S1: laptop speakers as default, muted). Each output keeps capture→speaker buffering at `60 ms + extra`, steered by a resampler (±0.1%); larger errors are fixed by skipping. Warns on 2.4 GHz Wi-Fi and above 3 outputs; caps each output's Windows volume at 50% and fades in.
 **Verify:** click track sounds like one clap at minute 0 and minute 120; CPU < 2% on this laptop.
 
 ### Phase 2 — Device handling
@@ -193,6 +193,9 @@ Own virtual driver (S3): no VB-Cable, real latency reported → lip-sync fixed. 
 
 ### The rest of the wish list (built 2026-12-22, untested)
 Monitors, partial pictures (only changed 192 px squares are sent, up to 25 a second), `sound.rs` (mono 24 kHz), `clip.rs` (clipboard, files to Downloads\BlueSync, never opened), start with Windows (`--background`), Android `PhoneSource`, `receiver --send` + `scripts/bluesync-linux.sh`, signing in `package.ps1` when `BLUESYNC_CERT` is set. **Verify:** T38–T43.
+
+### Online room (built 2026-12-28, untested)
+`crates/engine/src/room.rs` (server, tunnel, sound), `room.html` (guest page), `shared.js` (picture code of all three pages), `crates/ui/src/room.rs` (window). The server listens on 127.0.0.1 with a random port; `cloudflared tunnel --url` makes it public under a new `*.trycloudflare.com` address and ends with BlueSync (job object). QR code = address + `#code`; the address is also posted to `ntfy.sh/bluesync-<code>` for people who only have the code, and only `*.trycloudflare.com` is accepted from there. Sound: own loopback capture → IMA ADPCM in 0.1 s pieces, played 3 s after capture by the PC's clock, so all guests are in sync. Screen through `cast.rs`. Wrong codes are slowed per address. Requests can open only http(s) links or a YouTube search, and only when the host presses Play. **Known risk:** ntfy topics are public, so someone who guesses a code could post another tunnel address there. **Verify:** T44–T50.
 
 ### v3 — Smoother screen share to phones (future)
 Laptop screen + audio to phones in sync over the laptop hotspot. Plan: Windows Graphics Capture → hardware H.264 (Media Foundation) → our protocol → Android MediaCodec. **Known limit:** DRM video (Netflix/Prime) is blacked out by Windows in screen capture, so this works for YouTube, local files, games, presentations, not OTT.
@@ -246,3 +249,8 @@ Laptop screen + audio to phones in sync over the laptop hotspot. Plan: Windows G
 | 2026-12-22 | Send only the changed parts of the screen instead of H.264 | Much less data for desktop work, no codec, works in every browser on plain http. A full-screen film still costs a whole picture each time |
 | 2026-12-22 | Linux as command line sender/listener with a silent PulseAudio/PipeWire output, no window | Reuses the receiver; cannot be built or tried on the development laptop |
 | 2026-12-22 | Release build for size (`opt-level = "s"`, LTO), speed (3) for engine, net and the JPEG code | User request: small and fast. Unwinding kept: Drop restores the sound settings |
+| 2026-12-28 | Online room is served by the creator's PC, public through a free Cloudflare quick tunnel; no relay server of ours | User decision (local server on the creator's device). No account, no cost, https; works behind mobile and home routers. Cloudflare gives no uptime guarantee: a named tunnel with an own domain if rooms must be reliable |
+| 2026-12-28 | External program `cloudflared` (Apache-2.0), installed by the user through winget, not bundled | Keeps the download small and lets winget update it |
+| 2026-12-28 | External service ntfy.sh to find a room by its 6-digit code, called with Windows' own `curl.exe` | A new address every time needs a lookup somewhere; free, no account, no https library in the app |
+| 2026-12-28 | IMA ADPCM for the room's sound instead of Opus | About 60 lines, no library, every browser; 384 kbit/s per guest. Opus if uploads are too slow |
+| 2026-12-28 | Engine command line program removed | The app replaced it; it is in the git history |

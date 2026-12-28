@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use tungstenite::Bytes;
 
 use crate::screen::{Grabber, Monitor};
-use crate::sender::now_us;
+use crate::sender::{lock, now_us};
 
 pub const OFF: &[u8] = &[7];
 const PICTURE: u8 = 6;
@@ -72,7 +72,7 @@ impl Drop for Watching<'_> {
 
 impl Cast {
     fn lock(&self) -> MutexGuard<'_, Inner> {
-        self.inner.lock().unwrap_or_else(|p| p.into_inner())
+        lock(&self.inner)
     }
 
     pub fn set_on(self: &Arc<Self>, on: bool) {
@@ -115,10 +115,7 @@ impl Cast {
         msg.extend_from_slice(&(i.size.0 as u16).to_le_bytes());
         msg.extend_from_slice(&(i.size.1 as u16).to_le_bytes());
         for t in i.tiles.iter().filter(|t| t.number > seen) {
-            msg.extend_from_slice(&(t.x as u16).to_le_bytes());
-            msg.extend_from_slice(&(t.y as u16).to_le_bytes());
-            msg.extend_from_slice(&(t.jpeg.len() as u32).to_le_bytes());
-            msg.extend_from_slice(&t.jpeg);
+            push_tile(&mut msg, t.x, t.y, &t.jpeg);
         }
         Next::Picture(i.number, msg.into())
     }
@@ -156,7 +153,7 @@ impl Cast {
                 last.extend_from_slice(now);
                 let size = shrink_to_fit(now, (w, h), &mut small);
                 let old = (size == sent_size).then_some(sent.as_slice());
-                let new = changed_tiles(old, &small, size);
+                let new = changed_tiles(old, &small, size, TILE, JPEG_QUALITY);
                 {
                     let mut i = self.lock();
                     if i.run != run {
@@ -198,16 +195,27 @@ fn shrink_to_fit(bgra: &[u8], (w, h): (usize, usize), out: &mut Vec<u8>) -> (usi
     to
 }
 
-/// (x, y, jpeg) of the squares of `now` that differ from `old` (`None`: all of them).
-fn changed_tiles(
+/// x u16 | y u16 | len u32 | jpeg
+pub(crate) fn push_tile(msg: &mut Vec<u8>, x: usize, y: usize, jpeg: &[u8]) {
+    msg.extend_from_slice(&(x as u16).to_le_bytes());
+    msg.extend_from_slice(&(y as u16).to_le_bytes());
+    msg.extend_from_slice(&(jpeg.len() as u32).to_le_bytes());
+    msg.extend_from_slice(jpeg);
+}
+
+/// (x, y, jpeg) of the squares (`tile_px` wide, BGRA) of `now` that differ from `old`
+/// (`None`: all of them).
+pub(crate) fn changed_tiles(
     old: Option<&[u8]>,
     now: &[u8],
     (w, h): (usize, usize),
+    tile_px: usize,
+    quality: u8,
 ) -> Vec<(usize, usize, Vec<u8>)> {
     let (mut found, mut tile) = (Vec::new(), Vec::new());
-    for y in (0..h).step_by(TILE) {
-        for x in (0..w).step_by(TILE) {
-            let (tw, th) = (TILE.min(w - x), TILE.min(h - y));
+    for y in (0..h).step_by(tile_px) {
+        for x in (0..w).step_by(tile_px) {
+            let (tw, th) = (tile_px.min(w - x), tile_px.min(h - y));
             let rows = || (y..y + th).map(|r| (r * w + x) * 4..(r * w + x + tw) * 4);
             if old.is_some_and(|o| rows().all(|r| o[r.clone()] == now[r])) {
                 continue;
@@ -215,7 +223,7 @@ fn changed_tiles(
             tile.clear();
             rows().for_each(|r| tile.extend_from_slice(&now[r]));
             let mut jpeg = Vec::new();
-            let done = jpeg_encoder::Encoder::new(&mut jpeg, JPEG_QUALITY).encode(
+            let done = jpeg_encoder::Encoder::new(&mut jpeg, quality).encode(
                 &tile,
                 tw as u16,
                 th as u16,
@@ -250,7 +258,12 @@ fn shrink(from: &[u8], (w, h): (usize, usize), (to_w, to_h): (usize, usize), out
 
 #[cfg(test)]
 mod tests {
-    use super::{changed_tiles, shrink};
+    use super::{TILE, shrink};
+
+    type Size = (usize, usize);
+    fn changed_tiles(old: Option<&[u8]>, now: &[u8], size: Size) -> Vec<(usize, usize, Vec<u8>)> {
+        super::changed_tiles(old, now, size, TILE, 65)
+    }
 
     #[test]
     fn only_changed_squares() {

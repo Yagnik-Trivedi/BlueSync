@@ -78,6 +78,14 @@ and the phone, same account. In BlueSync: "Share screen", tick "Let my paired ph
 use this PC", scan the QR code, and allow the phone once on the PC.
 To use an Android phone from the PC: enter the PC's address in the Android app.
 
+ONLINE ROOM (anyone, anywhere, with only a browser)
+Press "Online room", then "Open a room". The first time, press "Install cloudflared"
+(free, no account). Send the link, or let people scan the QR code. They hear what this
+PC plays about 3 seconds later, can chat and ask for songs. Everything this PC plays is
+sent, calls too; your screen only if you press "Show my screen".
+To join with only the 6-digit code: open ntfy.sh/bluesync-CODE in a browser, or type
+the code in BlueSync on another PC.
+
 Press Stop or close the app to get your normal sound back. If the app was
 killed, open it once more: it restores the sound settings at start.
 '@ | Set-Content (Join-Path $stage 'QUICKSTART.txt') -Encoding ascii

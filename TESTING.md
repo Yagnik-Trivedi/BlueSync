@@ -48,6 +48,13 @@ Only one receiver page per phone, and never open the receiver page on the laptop
 | T41 | Start with Windows | PC only | Tick it, sign out and in | Only the tray icon appears, nothing plays; the icon opens the window; unticking removes it |
 | T42 | Phone as source | Android 10+ phone, 1 other device | "Start from this phone", play YouTube, volume down | The other device plays; messages arrive; Stop ends it |
 | T43 | Linux | Linux PC, 1 phone with the app | `bluesync-linux.sh build`, then `send`; Ctrl+C | Phone and the PC's own speakers play in sync; the normal output is back afterwards |
+| T44 | Online room by QR | PC with cloudflared, 1 phone on mobile data (Wi-Fi off) | "Online room", "Open a room", wait for the QR code, scan it, Join, play a song | The phone plays it about 3 s later without gaps; the PC still plays normally |
+| T45 | Room by code | 1 phone, 1 other PC | Phone: open `ntfy.sh/bluesync-<code>`, tap the link. PC: type the code under "Join a room". Also try a code nobody uses | Both reach the room; the unused code says no open room has it |
+| T46 | Guests in sync | 2 phones on different networks, side by side | Both join, play music with clear beats for 10 min | They sound together; the delay slider can fix a small rest |
+| T47 | Chat and requests | T44 | Guest writes and asks for a song by name, then with a link; host answers, Play, Remove | Messages appear on both sides and pop up on the PC; Play opens the right page |
+| T48 | Screen in the room | T44 | "Show my screen", play a video with speech, then Stop on the bar | Lips match the sound; Stop removes the picture at once |
+| T49 | Who may join | 2 guests | Wrong code; "Let nobody new in"; Remove a guest, who then tries again | None of them gets in; the others hear no gap |
+| T50 | The room ends | T44 | Close the room; open one again and end `bluesync.exe` in Task Manager | The page says it is closed or lost; no `cloudflared.exe` is left; the old link is dead |
 | T37 | Without Tailscale | PC only | Tick the box with Tailscale off, then connect it | Says it is not connected, then continues by itself |
 | T20 | Laptop changes Wi-Fi | 2 networks, 1 phone | During T18, move laptop and phone to the other network, scan the new QR code | QR code changes within about 6 s and the phone plays again |
 
@@ -67,3 +74,7 @@ Report for each: pass/fail, what you heard, and the status text shown in the app
 - 2026-12-22: many fixes for expected problems were written without devices at hand (PLAN.md §8,
   problems 19-31). Only the build and lint were run: **no unit tests and no hardware tests since
   these changes**, nor since shared Wi-Fi and messages were added the same day. First run `cargo test`, then repeat T1 and T2, then the rest.
+- 2026-12-28: online room added and code simplified after an audit (screen tiles, PC to PC viewer, Android
+  notifications, window closing). Only build and lint were run, no unit tests, and no room was ever
+  opened. Do `cargo test` first, then T1, T2, T24, T27, T30, T36, then T44–T50.
+  The whole room list needs 2 phones, one of them on mobile data, and a 2nd PC for part of T45.

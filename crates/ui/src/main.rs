@@ -15,6 +15,7 @@ const CHAT_LINES: usize = 8;
 const TOAST_TICKS: u32 = 20; // of the 500 ms timer: 10 s
 const VB_CABLE_URL: &str = "https://vb-audio.com/Cable/";
 
+mod room;
 mod share;
 
 slint::include_modules!();
@@ -73,9 +74,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     }));
     refresh(&app, &devs, &mut st.borrow_mut());
     app.set_hint(hint(theater, &st.borrow().outputs).into());
-    app.window().on_close_requested(|| {
+    share::on_close(app.window(), || {
         let _ = slint::quit_event_loop(); // an open toast must not keep the app running
-        slint::CloseRequestResponse::HideWindow
     });
     app.on_next_address({
         let (w, st) = (app.as_weak(), st.clone());
@@ -138,11 +138,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         let share = share.clone();
         move || share::open(&share)
     });
-    app.on_get_cable(|| {
-        let _ = std::process::Command::new("explorer")
-            .arg(VB_CABLE_URL)
-            .spawn();
+    let rooms = room::new();
+    app.on_online_room({
+        let rooms = rooms.clone();
+        move || room::open(&rooms)
     });
+    app.on_get_cable(|| platform::open_url(VB_CABLE_URL));
     {
         let w = app.as_weak();
         let (st, devs) = (st.clone(), devs.clone());
@@ -243,7 +244,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
     {
         let w = app.as_weak();
-        let (st, devs) = (st.clone(), devs.clone());
+        let (st, devs, rooms2) = (st.clone(), devs.clone(), rooms.clone());
         let mut ticks = 0u32;
         // Without a tray icon (some systems have no tray) everything else still works.
         let tray = Tray::new().ok();
@@ -258,7 +259,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             move || {
                 if let Some(app) = w.upgrade() {
                     ticks += 1;
-                    tick(&app, &devs, &mut st.borrow_mut(), ticks);
+                    let from_room = rooms2.borrow_mut().tick();
+                    app.set_room_open(rooms2.borrow().is_open());
+                    tick(&app, &devs, &mut st.borrow_mut(), ticks, from_room);
                     if let Some(tray) = tray_weak.as_ref().and_then(|t| t.upgrade()) {
                         tray.set_running(app.get_running());
                         tray.set_busy(app.get_busy());
@@ -273,6 +276,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
         slint::run_event_loop_until_quit()?;
         share.borrow_mut().end();
+        rooms.borrow_mut().end();
         drop((timer, tray));
     }
     let s = &mut *st.borrow_mut();
@@ -312,19 +316,16 @@ fn start_cast(app: &App, s: &mut State) -> Result<(), slint::PlatformError> {
     };
     let bar = ShareBar::new()?;
     bar.set_text(cast_text(0).into());
-    let w = app.as_weak();
-    bar.on_stop(move || {
-        if let Some(app) = w.upgrade() {
-            app.invoke_toggle_cast();
+    let stop = || {
+        let w = app.as_weak();
+        move || {
+            if let Some(app) = w.upgrade() {
+                app.invoke_toggle_cast();
+            }
         }
-    });
-    let w = app.as_weak();
-    bar.window().on_close_requested(move || {
-        if let Some(app) = w.upgrade() {
-            app.invoke_toggle_cast();
-        }
-        slint::CloseRequestResponse::HideWindow
-    });
+    };
+    bar.on_stop(stop());
+    share::on_close(bar.window(), stop());
     share::show_bar(&bar, 1)?;
     sess.set_cast(true);
     s.cast_bar = Some(bar);
@@ -574,7 +575,14 @@ fn start_stop(app: &App, devs: &VecModel<Dev>, s: &mut State) {
     app.set_message(notes.join("\n").into());
 }
 
-fn tick(app: &App, devs: &VecModel<Dev>, s: &mut State, ticks: u32) {
+/// `from_room`: what guests of the online room wrote.
+fn tick(
+    app: &App,
+    devs: &VecModel<Dev>,
+    s: &mut State,
+    ticks: u32,
+    from_room: Vec<(String, String)>,
+) {
     save(s);
     let result = s.aligned.as_ref().and_then(|rx| match rx.try_recv() {
         Ok(r) => Some(r),
@@ -600,12 +608,13 @@ fn tick(app: &App, devs: &VecModel<Dev>, s: &mut State, ticks: u32) {
             Err(e) => app.set_message(format!("Mic measurement failed: {e}").into()),
         }
     }
-    let notes = (s.session.as_ref())
+    let mut notes = (s.session.as_ref())
         .map(|sess| sess.take_notes())
         .unwrap_or_default();
     if !notes.is_empty() {
         add_chat(app, &notes);
     }
+    notes.extend(from_room);
     show_notes(s, notes);
     let Some(sess) = &s.session else {
         if ticks.is_multiple_of(4) {

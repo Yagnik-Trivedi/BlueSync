@@ -17,6 +17,7 @@ use crate::cast::{self, Cast, Next};
 use crate::platform;
 
 const RECEIVER_HTML: &str = include_str!("receiver.html");
+pub(crate) const SHARED_JS: &str = include_str!("shared.js");
 const ALIVE: Duration = Duration::from_secs(5);
 /// Upper bound on the network delay a slow phone can push everyone to.
 const MAX_NET_DELAY_MS: u32 = 1500;
@@ -27,7 +28,7 @@ const WS_WRITE_TIMEOUT: Duration = Duration::from_secs(3);
 const MAX_NAME_CHARS: usize = 40;
 const MAX_NOTE_CHARS: usize = 200;
 /// Anyone on a shared Wi-Fi can open the page, so pop-ups are limited to about 3 a second.
-const NOTE_EVERY: Duration = Duration::from_millis(300);
+pub(crate) const NOTE_EVERY: Duration = Duration::from_millis(300);
 const MAX_UNREAD_NOTES: usize = 20;
 /// Largest message a browser may send (pings and notes are far smaller).
 const WS_MAX_IN_BYTES: usize = 4096;
@@ -77,7 +78,7 @@ struct Net {
 type SeenMap = Arc<Net>;
 type WsClients = Arc<Mutex<Vec<mpsc::SyncSender<Vec<u8>>>>>;
 
-fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+pub(crate) fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|p| p.into_inner())
 }
 
@@ -116,15 +117,20 @@ pub(crate) fn random_code() -> u32 {
 }
 
 /// Lets receivers in by room code, and slows down guessing.
-struct Gate {
+pub(crate) struct Gate {
     code: u32,
     wrong: HashMap<IpAddr, Instant>,
 }
 
 impl Gate {
+    pub(crate) fn new(code: u32) -> Gate {
+        let wrong = HashMap::new();
+        Gate { code, wrong }
+    }
+
     /// `Some(true)`: right code. `Some(false)`: wrong. `None`: guessed wrong a moment
     /// ago, so this try doesn't count, right or wrong.
-    fn check(&mut self, ip: IpAddr, code: u32, now: Instant) -> Option<bool> {
+    pub(crate) fn check(&mut self, ip: IpAddr, code: u32, now: Instant) -> Option<bool> {
         self.wrong.retain(|_, t| now - *t < WRONG_CODE_PAUSE);
         if self.wrong.contains_key(&ip) {
             return None;
@@ -137,7 +143,7 @@ impl Gate {
 }
 
 /// Single line, limited length; `None` if nothing is left.
-fn clean_note(text: &str) -> Option<String> {
+pub(crate) fn clean_note(text: &str) -> Option<String> {
     let line: String = (text.chars().take(MAX_NOTE_CHARS))
         .map(|c| if c.is_control() { ' ' } else { c })
         .collect();
@@ -286,10 +292,7 @@ pub fn start(
     udp.set_nonblocking(true)?; // the loop below sleeps 2 ms; Windows' own timeouts are coarser
     let ws: WsClients = Arc::default();
     let seen: SeenMap = Arc::new(Net {
-        gate: Mutex::new(Gate {
-            code: room_code(),
-            wrong: HashMap::new(),
-        }),
+        gate: Mutex::new(Gate::new(room_code())),
         seen: Mutex::default(),
         delay_ms: delay_ms.clone(),
         ips: Mutex::new(ips),
@@ -442,7 +445,7 @@ fn serve(mut s: TcpStream, from: SocketAddr, stop: &AtomicBool, seen: &SeenMap, 
             return;
         }
         let page = if same_pc { SAME_PC_HTML } else { RECEIVER_HTML };
-        let page = page.replace(
+        let page = page.replace("/*shared.js*/", SHARED_JS).replace(
             "const hasApk = false;",
             if apk.is_some() {
                 "const hasApk = true;"
@@ -605,14 +608,11 @@ fn serve_screen(
 #[cfg(test)]
 mod tests {
     use super::{Gate, WRONG_CODE_PAUSE, clean_note, net_delay};
-    use std::{collections::HashMap, net::IpAddr, time::Instant};
+    use std::{net::IpAddr, time::Instant};
 
     #[test]
     fn gate_checks_the_code_and_slows_guessing() {
-        let mut g = Gate {
-            code: 1234,
-            wrong: HashMap::new(),
-        };
+        let mut g = Gate::new(1234);
         let (a, b): (IpAddr, IpAddr) = ([10, 0, 0, 1].into(), [10, 0, 0, 2].into());
         let t = Instant::now();
         assert_eq!(g.check(a, 1, t), Some(false));

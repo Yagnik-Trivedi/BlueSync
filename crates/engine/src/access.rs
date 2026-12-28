@@ -24,7 +24,7 @@ use std::io::{self, Read, Write};
 use std::net::{IpAddr, Ipv4Addr, Shutdown, SocketAddr, TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering::Relaxed};
-use std::sync::{Arc, Mutex, MutexGuard, mpsc};
+use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 use tungstenite::{Bytes, Message, WebSocket};
@@ -33,7 +33,7 @@ use crate::cast::{Cast, Next};
 use crate::clip::{self, Clip, Saving};
 use crate::remote::{Picture, clean_name, decode_input};
 use crate::screen::{Injector, Input};
-use crate::sender::{is_timeout, random_code};
+use crate::sender::{SHARED_JS, is_timeout, lock, random_code};
 use crate::sound::Tap;
 use crate::{platform, store};
 
@@ -100,10 +100,6 @@ struct Shared {
     cast: Arc<Cast>,
     /// Files copied on this PC that a phone may fetch: id → (file, phone, since).
     offers: Mutex<HashMap<String, (PathBuf, IpAddr, Instant)>>,
-}
-
-fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
-    m.lock().unwrap_or_else(|p| p.into_inner())
 }
 
 pub struct Access(Arc<Shared>);
@@ -263,16 +259,17 @@ fn serve(mut tcp: TcpStream, from: SocketAddr, shared: &Shared) {
     serve_http(&mut tcp, from.ip(), shared);
 }
 
-fn page(tcp: &mut TcpStream) {
+pub(crate) fn page(tcp: &mut TcpStream, html: &str) {
+    let html = html.replace("/*shared.js*/", SHARED_JS);
     let reply = format!(
-        "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nX-Frame-Options: DENY\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{PAGE}",
-        PAGE.len()
+        "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nX-Frame-Options: DENY\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{html}",
+        html.len()
     );
     let _ = tcp.write_all(reply.as_bytes());
 }
 
 /// Reads up to the empty line and not a byte further: a file may follow.
-fn read_head(tcp: &mut TcpStream) -> io::Result<String> {
+pub(crate) fn read_head(tcp: &mut TcpStream) -> io::Result<String> {
     let (mut head, mut b) = (Vec::new(), [0]);
     while !head.ends_with(b"\r\n\r\n") {
         if head.len() > MAX_HEAD_BYTES {
@@ -284,7 +281,7 @@ fn read_head(tcp: &mut TcpStream) -> io::Result<String> {
     Ok(String::from_utf8_lossy(&head).into_owned())
 }
 
-fn header<'a>(head: &'a str, name: &str) -> Option<&'a str> {
+pub(crate) fn header<'a>(head: &'a str, name: &str) -> Option<&'a str> {
     head.lines().find_map(|l| {
         let (n, v) = l.split_once(':')?;
         n.eq_ignore_ascii_case(name).then(|| v.trim())
@@ -304,7 +301,7 @@ fn from_url(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-fn to_url(s: &str) -> String {
+pub(crate) fn to_url(s: &str) -> String {
     (s.bytes())
         .map(|b| match b {
             b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'.' | b'-' | b'_' => (b as char).to_string(),
@@ -347,7 +344,7 @@ fn serve_http(tcp: &mut TcpStream, ip: IpAddr, shared: &Shared) {
             _ => reply(tcp, "403 Forbidden", "Not allowed."),
         }
     } else {
-        page(tcp);
+        page(tcp, PAGE);
     }
 }
 

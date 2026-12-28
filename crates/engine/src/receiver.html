@@ -60,6 +60,7 @@ background:#fff;border-left:6px solid var(--go);overflow-wrap:anywhere;box-shado
 <details><summary class="dim">Connection details</summary><small id="info">Not connected.</small></details>
 </main>
 <script>
+/*shared.js*/
 // Same binary protocol as the desktop receiver (crates/net/src/proto.rs).
 let ctx, gain, ws, offset = null, best = [], delayMs = 250, adj = 0, nextT = 0;
 // needMs: smallest capture→ear delay this phone can play at (its audio output may be slow).
@@ -167,11 +168,6 @@ setInterval(() => {  // live diagnostics
 }, 1000);
 setInterval(() => { netWorstShown = netWorst; netWorst = 0; }, 10000);
 document.onclick = () => { if (ctx && ctx.state !== 'running') ctx.resume(); };
-function ctxTimeAt(perfMs) {  // AudioContext time that is heard at performance time perfMs
-  if (ctx.getOutputTimestamp) { const t = ctx.getOutputTimestamp();
-    if (t.performanceTime) return t.contextTime + (perfMs - t.performanceTime) / 1000; }
-  return ctx.currentTime + (perfMs - performance.now()) / 1000 - (ctx.outputLatency || ctx.baseLatency || 0);
-}
 function syncClock(d) {
   const t0 = Number(d.getBigInt64(1, true)), s = Number(d.getBigInt64(9, true)), t1 = Number(nowUs());
   delayMs = d.getUint32(17, true);
@@ -239,25 +235,6 @@ function late(lateBy, playMs) {
 }
 // ---- the laptop's screen (crates/engine/src/cast.rs) ----
 // Pictures wait in `shots` until the sound that belongs to them is heard.
-// Picture message: time, size, then the squares that changed.
-function readTiles(buf) {
-  const d = new DataView(buf), tiles = [];
-  for (let at = 13; at < d.byteLength;) {
-    const len = d.getUint32(at + 4, true);
-    tiles.push({ x: d.getUint16(at, true), y: d.getUint16(at + 2, true), jpeg: new Blob([new Uint8Array(buf, at + 8, len)], { type: 'image/jpeg' }) });
-    at += 8 + len;
-  }
-  return { t: Number(d.getBigInt64(1, true)), w: d.getUint16(9, true), h: d.getUint16(11, true), tiles };
-}
-function paint(shots) {  // several pictures at once: only the newest version of each square
-  const last = shots[shots.length - 1], newest = new Map();
-  for (const s of shots) if (s.w === last.w && s.h === last.h) for (const t of s.tiles) newest.set(t.x + ',' + t.y, t);
-  return Promise.all([...newest.values()].map(t => createImageBitmap(t.jpeg).then(b => ({ ...t, b })).catch(() => null))).then(all => {
-    if (pic.width !== last.w || pic.height !== last.h) { pic.width = last.w; pic.height = last.h; }
-    const c = pic.getContext('2d');
-    for (const t of all) if (t) { c.drawImage(t.b, t.x, t.y); t.b.close(); }
-  });
-}
 let scr = null, scrRetry, shots = [], drawing = false, owed = 0;
 function connectScreen() {
   scr = new WebSocket('ws://' + location.host + '/screen'); scr.binaryType = 'arraybuffer';

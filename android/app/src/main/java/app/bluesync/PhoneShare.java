@@ -1,9 +1,7 @@
 package app.bluesync;
 
-import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
-import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -39,7 +37,7 @@ import java.nio.charset.StandardCharsets;
  * Protocol: crates/engine/src/access.rs.
  */
 public final class PhoneShare extends Service {
-    static final String STOP = "stop", HOST = "host", NAME = "name", RESULT = "result", DATA = "data";
+    static final String HOST = "host", NAME = "name", RESULT = "result", DATA = "data";
     static volatile boolean running;
     static volatile String status = "";
 
@@ -66,8 +64,8 @@ public final class PhoneShare extends Service {
 
     @Override
     public int onStartCommand(Intent i, int flags, int id) {
-        if (i == null || STOP.equals(i.getAction()) || running) {
-            if (!running || i != null && STOP.equals(i.getAction())) stopSelf();
+        if (i == null || PlayerService.STOP.equals(i.getAction()) || running) {
+            if (!running || i != null && PlayerService.STOP.equals(i.getAction())) stopSelf();
             return START_NOT_STICKY;
         }
         running = true;
@@ -75,9 +73,9 @@ public final class PhoneShare extends Service {
         getSystemService(NotificationManager.class).createNotificationChannel(
                 new NotificationChannel(CHANNEL, "Sharing this phone's screen", NotificationManager.IMPORTANCE_LOW));
         if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(NOTE_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
+            startForeground(NOTE_ID, PlayerService.ongoing(this, CHANNEL, "Your PC can see and use this phone"), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
         } else {
-            startForeground(NOTE_ID, notification());
+            startForeground(NOTE_ID, PlayerService.ongoing(this, CHANNEL, "Your PC can see and use this phone"));
         }
         Intent data = i.getParcelableExtra(DATA);
         projection = getSystemService(MediaProjectionManager.class).getMediaProjection(i.getIntExtra(RESULT, 0), data);
@@ -126,18 +124,6 @@ public final class PhoneShare extends Service {
         } catch (IOException e) {
             // already gone
         }
-    }
-
-    private Notification notification() {
-        PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
-        PendingIntent stop = PendingIntent.getService(this, 2, new Intent(this, PhoneShare.class).setAction(STOP), PendingIntent.FLAG_IMMUTABLE);
-        return new Notification.Builder(this, CHANNEL)
-                .setSmallIcon(R.drawable.ic_bars)
-                .setContentTitle("Your PC can see and use this phone")
-                .setContentIntent(open)
-                .setOngoing(true)
-                .addAction(new Notification.Action.Builder(null, "Stop", stop).build())
-                .build();
     }
 
     /** Runs until the connection ends; returns why. */

@@ -38,6 +38,7 @@ button.on,#go{background:#0b8468}#go{width:100%;padding:1rem}:focus-visible{outl
 <button id="done">Close</button></div></div>
 <textarea id="type" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Type on the PC" tabindex="-1"></textarea>
 <script>
+/*shared.js*/
 // Messages: crates/engine/src/access.rs. One finger: tap = click, hold = right click,
 // drag = drag. Two fingers: slide = scroll (or move the zoomed picture), pinch = zoom.
 let ws = null, wanted = false, retry, drawing = false, next = [];
@@ -109,25 +110,6 @@ function draw() {
     if (pic.width !== w || pic.height !== h) { zoom = 1; panX = panY = 0; }
     place();
   }).catch(() => {}).finally(() => { drawing = false; now.forEach(() => send(new Uint8Array([2]))); draw(); });
-}
-// Picture message: time, size, then the squares that changed.
-function readTiles(buf) {
-  const d = new DataView(buf), tiles = [];
-  for (let at = 13; at < d.byteLength;) {
-    const len = d.getUint32(at + 4, true);
-    tiles.push({ x: d.getUint16(at, true), y: d.getUint16(at + 2, true), jpeg: new Blob([new Uint8Array(buf, at + 8, len)], { type: 'image/jpeg' }) });
-    at += 8 + len;
-  }
-  return { t: Number(d.getBigInt64(1, true)), w: d.getUint16(9, true), h: d.getUint16(11, true), tiles };
-}
-function paint(shots) {  // several pictures at once: only the newest version of each square
-  const last = shots[shots.length - 1], newest = new Map();
-  for (const s of shots) if (s.w === last.w && s.h === last.h) for (const t of s.tiles) newest.set(t.x + ',' + t.y, t);
-  return Promise.all([...newest.values()].map(t => createImageBitmap(t.jpeg).then(b => ({ ...t, b })).catch(() => null))).then(all => {
-    if (pic.width !== last.w || pic.height !== last.h) { pic.width = last.w; pic.height = last.h; }
-    const c = pic.getContext('2d');
-    for (const t of all) if (t) { c.drawImage(t.b, t.x, t.y); t.b.close(); }
-  });
 }
 // ---- where the picture is ----
 let zoom = 1, panX = 0, panY = 0, scale = 1, left = 0, up = 0;

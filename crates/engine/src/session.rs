@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 use net::resample::{Frame, Resampler};
 
 use crate::platform::{self, Capture, Render};
-use crate::sender::{self, Sender};
+use crate::sender::{self, Sender, lock};
 
 pub use crate::sender::ReceiverInfo;
 
@@ -584,7 +584,7 @@ struct Feed {
 /// Runs the capture; if its device goes away (sleep, driver restart), opens it again.
 fn capture_with_retry(source: &str, in_rate: u32, mut feed: Feed, shared: &Shared) {
     platform::boost_audio_thread();
-    let set_error = |e: Option<String>| *shared.error.lock().unwrap_or_else(|p| p.into_inner()) = e;
+    let set_error = |e: Option<String>| *lock(&shared.error) = e;
     while !shared.stop.load(Relaxed) {
         if let Err(e) = run_capture(source, in_rate, &mut feed, shared, || set_error(None)) {
             set_error(Some(format!("Capture interrupted, retrying: {e}")));

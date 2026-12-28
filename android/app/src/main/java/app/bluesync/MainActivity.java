@@ -213,7 +213,7 @@ public final class MainActivity extends Activity {
         }
         if (pcAddress() == null) return;
         if (Touch.instance != null) {
-            askCapture();
+            askCapture(ASK_CAPTURE);
             return;
         }
         new AlertDialog.Builder(this)
@@ -222,7 +222,7 @@ public final class MainActivity extends Activity {
                         + "If Android says it is a restricted setting: App info of BlueSync, menu, Allow restricted settings.\n\n"
                         + "Without it the PC can only see the screen.")
                 .setPositiveButton("Open settings", (d, w) -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
-                .setNegativeButton("Only show the screen", (d, w) -> askCapture())
+                .setNegativeButton("Only show the screen", (d, w) -> askCapture(ASK_CAPTURE))
                 .show();
     }
 
@@ -241,10 +241,6 @@ public final class MainActivity extends Activity {
         if (request == ASK_SOURCE && results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
             askCapture(ASK_SOURCE);
         }
-    }
-
-    private void askCapture() {
-        askCapture(ASK_CAPTURE);
     }
 
     @SuppressWarnings("deprecation") // the replacement is in a library

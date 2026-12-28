@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use engine::access::{Access, Device, PhoneLink};
 use engine::remote::{Answer, Host, HostState, Picture, Viewer, ViewerState, pc_name};
 use engine::screen::Input;
-use engine::store;
+use engine::{platform, store};
 use slint::platform::Key;
 use slint::{
     CloseRequestResponse, ComponentHandle, Image, LogicalSize, ModelRc, PhysicalPosition,
@@ -134,11 +134,7 @@ pub fn open(share: &Shared) {
                 let _ = a.access.remove(&d.token);
             }
         });
-        win.on_get_tailscale(|| {
-            let _ = std::process::Command::new("explorer")
-                .arg(TAILSCALE_URL)
-                .spawn();
-        });
+        win.on_get_tailscale(|| platform::open_url(TAILSCALE_URL));
         let s = &mut *share.borrow_mut();
         win.set_access(s.access.is_some());
         if let Some(a) = &mut s.access {
@@ -296,11 +292,7 @@ fn pairing_window(share: &Shared, id: u64) -> Result<AskWindow, PlatformError> {
     };
     w.on_deny(answer(false));
     w.on_control(answer(true));
-    let deny = answer(false);
-    w.window().on_close_requested(move || {
-        deny();
-        CloseRequestResponse::HideWindow
-    });
+    on_close(w.window(), answer(false));
     Ok(w)
 }
 
@@ -310,10 +302,7 @@ fn access_bar(share: &Shared) -> Result<ShareBar, PlatformError> {
     let s = share.clone();
     b.on_stop(move || set_access(&s, false));
     let s = share.clone();
-    b.window().on_close_requested(move || {
-        set_access(&s, false);
-        CloseRequestResponse::HideWindow
-    });
+    on_close(b.window(), move || set_access(&s, false));
     show_bar(&b, 2)?;
     Ok(b)
 }
@@ -390,10 +379,7 @@ fn phone_window(share: &Shared, link: &PhoneLink) -> Result<ViewerWindow, Platfo
     let s = share.clone();
     w.on_phone_button(move |n| with(&s, |p| p.link.button(n as u8)));
     let s = share.clone();
-    w.window().on_close_requested(move || {
-        with(&s, |p| p.link.close());
-        CloseRequestResponse::HideWindow
-    });
+    on_close(w.window(), move || with(&s, |p| p.link.close()));
     w.show()?;
     Ok(w)
 }
@@ -421,18 +407,11 @@ fn start_host(share: &Shared) -> Result<(), Box<dyn std::error::Error>> {
     ask.on_deny(answer(Answer::Deny));
     ask.on_see(answer(Answer::See));
     ask.on_control(answer(Answer::Control));
-    let deny = answer(Answer::Deny);
-    ask.window().on_close_requested(move || {
-        deny();
-        CloseRequestResponse::HideWindow
-    });
+    on_close(ask.window(), answer(Answer::Deny));
     let s = share.clone();
     bar.on_stop(move || stop_host(&s));
     let s = share.clone();
-    bar.window().on_close_requested(move || {
-        stop_host(&s); // never share without the bar
-        CloseRequestResponse::HideWindow
-    });
+    on_close(bar.window(), move || stop_host(&s)); // never share without the bar
     let host = Host::start()?;
     let s = &mut *share.borrow_mut();
     if let Some(w) = &s.win {
@@ -545,10 +524,7 @@ fn connect_input(share: &Shared, window: &ViewerWindow) {
         }
     });
     let s = share.clone();
-    window.window().on_close_requested(move || {
-        stop_view(&s);
-        CloseRequestResponse::HideWindow
-    });
+    on_close(window.window(), move || stop_view(&s));
 }
 
 /// A key event from Slint → what to press on the other PC.
@@ -670,6 +646,14 @@ fn tick_host(s: &mut Share) {
             s.host = None;
         }
     }
+}
+
+/// Closing the window with its X does `f`.
+pub fn on_close(window: &slint::Window, f: impl Fn() + 'static) {
+    window.on_close_requested(move || {
+        f();
+        CloseRequestResponse::HideWindow
+    });
 }
 
 /// `row` 0: a PC is connected, 1: the phones see the screen. Both can be on.

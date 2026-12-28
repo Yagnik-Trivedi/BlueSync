@@ -17,7 +17,7 @@
 use std::io::{self, Read, Write};
 use std::net::{IpAddr, Shutdown, SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
-use std::sync::{Arc, Mutex, MutexGuard, mpsc};
+use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 use snow::StatelessTransportState;
@@ -25,8 +25,10 @@ use spake2::{Ed25519Group, Identity, Password, Spake2};
 use zune_jpeg::JpegDecoder;
 use zune_jpeg::zune_core::bytestream::ZCursor;
 
+use crate::cast::{changed_tiles, push_tile};
 use crate::clip::{self, Clip, Saving};
 use crate::screen::{Grabber, Injector, Input, Monitor};
+use crate::sender::lock;
 use crate::sound::{Player, Tap};
 
 const PORT: u16 = 49403;
@@ -48,10 +50,6 @@ const CHUNK: usize = 65_535 - 16 - 1;
 const MAX_NAME_CHARS: usize = 40;
 
 type AnyError = Box<dyn std::error::Error + Send + Sync>;
-
-fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
-    m.lock().unwrap_or_else(|p| p.into_inner())
-}
 
 // ---- encrypted connection ----
 
@@ -524,7 +522,7 @@ fn send_screen(
         // A failed grab (lock screen, admin prompt) just skips the picture.
         let msg = match grabber.grab() {
             Ok(now) => {
-                let m = encode_changes(&last, now, w, h)?;
+                let m = encode_changes(&last, now, w, h);
                 if m.is_some() {
                     last.clear();
                     last.extend_from_slice(now);
@@ -562,38 +560,17 @@ fn frame_header(w: usize, h: usize) -> Vec<u8> {
 
 /// Frame message with the tiles of `now` (BGRA) that differ from `last` (empty = all);
 /// `None` if nothing changed.
-fn encode_changes(
-    last: &[u8],
-    now: &[u8],
-    w: usize,
-    h: usize,
-) -> Result<Option<Vec<u8>>, AnyError> {
-    let mut msg = frame_header(w, h);
-    let empty = msg.len();
-    let (mut tile, mut jpeg) = (Vec::new(), Vec::new());
-    for y in (0..h).step_by(TILE) {
-        for x in (0..w).step_by(TILE) {
-            let (tw, th) = (TILE.min(w - x), TILE.min(h - y));
-            let rows = || (y..y + th).map(|r| (r * w + x) * 4..(r * w + x + tw) * 4);
-            if last.len() == now.len() && rows().all(|r| last[r.clone()] == now[r]) {
-                continue;
-            }
-            tile.clear();
-            rows().for_each(|r| tile.extend_from_slice(&now[r]));
-            jpeg.clear();
-            jpeg_encoder::Encoder::new(&mut jpeg, JPEG_QUALITY).encode(
-                &tile,
-                tw as u16,
-                th as u16,
-                jpeg_encoder::ColorType::Bgra,
-            )?;
-            msg.extend_from_slice(&(x as u16).to_le_bytes());
-            msg.extend_from_slice(&(y as u16).to_le_bytes());
-            msg.extend_from_slice(&(jpeg.len() as u32).to_le_bytes());
-            msg.extend_from_slice(&jpeg);
-        }
+fn encode_changes(last: &[u8], now: &[u8], w: usize, h: usize) -> Option<Vec<u8>> {
+    let old = (last.len() == now.len()).then_some(last);
+    let tiles = changed_tiles(old, now, (w, h), TILE, JPEG_QUALITY);
+    if tiles.is_empty() {
+        return None;
     }
-    Ok((msg.len() > empty).then_some(msg))
+    let mut msg = frame_header(w, h);
+    for (x, y, jpeg) in tiles {
+        push_tile(&mut msg, x, y, &jpeg);
+    }
+    Some(msg)
 }
 
 // ---- helper's PC ----
@@ -663,8 +640,9 @@ impl Picture {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub enum ViewerState {
+    #[default]
     Connecting,
     /// Connected; the other person is being asked.
     Asking,
@@ -675,41 +653,32 @@ pub enum ViewerState {
 }
 
 pub struct Viewer {
-    state: Arc<Mutex<ViewerState>>,
-    picture: Arc<Mutex<Picture>>,
-    version: Arc<AtomicU64>,
-    stop: Arc<AtomicBool>,
-    conn: Arc<Mutex<Option<TcpStream>>>,
+    link: Arc<Link>,
     out: mpsc::Sender<Vec<u8>>,
+}
+
+#[derive(Default)]
+struct Link {
+    state: Mutex<ViewerState>,
+    picture: Mutex<Picture>,
+    version: AtomicU64,
+    stop: AtomicBool,
+    conn: Mutex<Option<TcpStream>>,
     /// The connection, for files; the rest goes through `out`.
-    tx: Arc<Mutex<Option<Arc<Mutex<Sender>>>>>,
-    note: Arc<Mutex<String>>,
+    tx: Mutex<Option<Arc<Mutex<Sender>>>>,
+    note: Mutex<String>,
     /// The user asked for the other PC's clipboard; nothing is accepted before that.
-    asked: Arc<AtomicBool>,
+    asked: AtomicBool,
 }
 
 impl Viewer {
     /// Asks the PC at `addr`, which shows `code`, to share its screen.
     pub fn connect(addr: IpAddr, code: String, name: String, control: bool) -> Viewer {
-        let state = Arc::new(Mutex::new(ViewerState::Connecting));
-        let picture = Arc::new(Mutex::new(Picture::default()));
-        let version = Arc::new(AtomicU64::new(0));
-        let stop = Arc::new(AtomicBool::new(false));
-        let conn = Arc::new(Mutex::new(None));
+        let link = Arc::new(Link::default());
         let (out, outgoing) = mpsc::channel();
-        let tx_slot = Arc::new(Mutex::new(None));
-        let note = Arc::new(Mutex::new(String::new()));
-        let asked = Arc::new(AtomicBool::new(false));
         let viewer = Viewer {
-            state: state.clone(),
-            picture: picture.clone(),
-            version: version.clone(),
-            stop: stop.clone(),
-            conn: conn.clone(),
+            link: link.clone(),
             out: out.clone(),
-            tx: tx_slot.clone(),
-            note: note.clone(),
-            asked: asked.clone(),
         };
         std::thread::spawn(move || {
             let run = || -> Result<String, AnyError> {
@@ -717,15 +686,15 @@ impl Viewer {
                 let tcp = TcpStream::connect_timeout(&to, HANDSHAKE_WITHIN).map_err(|_| {
                     "no answer. Same Wi-Fi? Is the other PC sharing, and BlueSync allowed in its firewall?"
                 })?;
-                *lock(&conn) = Some(tcp.try_clone()?);
-                if stop.load(Relaxed) {
+                *lock(&link.conn) = Some(tcp.try_clone()?);
+                if link.stop.load(Relaxed) {
                     return Ok(String::new()); // cancelled while connecting
                 }
                 let (mut tx, mut rx) = handshake(tcp, &code, false)?;
                 let mut hello = vec![1, control as u8];
                 hello.extend_from_slice(clean_name(name.as_bytes()).as_bytes());
                 tx.send(&hello)?;
-                *lock(&state) = ViewerState::Asking;
+                *lock(&link.state) = ViewerState::Asking;
                 (rx.ch.tcp).set_read_timeout(Some(ANSWER_WITHIN + HANDSHAKE_WITHIN))?;
                 let control = match rx.receive()?.as_slice() {
                     [1, c] => *c != 0,
@@ -733,8 +702,8 @@ impl Viewer {
                 };
                 rx.ch.tcp.set_read_timeout(Some(DEAD_AFTER))?;
                 let tx = Arc::new(Mutex::new(tx));
-                *lock(&tx_slot) = Some(tx.clone());
-                *lock(&state) = ViewerState::Live { control };
+                *lock(&link.tx) = Some(tx.clone());
+                *lock(&link.state) = ViewerState::Live { control };
                 let (mut incoming, mut player) = (Incoming::default(), None::<Player>);
                 std::thread::spawn(move || {
                     while let Ok(m) = outgoing.recv() {
@@ -743,18 +712,18 @@ impl Viewer {
                         }
                     }
                 });
-                while !stop.load(Relaxed) {
+                while !link.stop.load(Relaxed) {
                     let m = rx.receive().map_err(|_| "the other PC stopped sharing")?;
                     if m.first() == Some(&3) {
-                        lock(&picture).apply(&m[1..])?;
-                        version.fetch_add(1, Relaxed);
+                        lock(&link.picture).apply(&m[1..])?;
+                        link.version.fetch_add(1, Relaxed);
                         let _ = out.send(vec![2]);
                     }
                     match m.first() {
                         Some(8) => player.get_or_insert_with(Player::start).push(&m),
-                        Some(17..=20) if asked.load(Relaxed) => {
+                        Some(17..=20) if link.asked.load(Relaxed) => {
                             if let Some(n) = incoming.take(&m) {
-                                *lock(&note) = n;
+                                *lock(&link.note) = n;
                             }
                         }
                         _ => {}
@@ -763,28 +732,28 @@ impl Viewer {
                 Ok("Disconnected.".into())
             };
             let why = match run() {
-                _ if stop.load(Relaxed) => "Disconnected.".to_string(),
+                _ if link.stop.load(Relaxed) => "Disconnected.".to_string(),
                 Ok(why) => why,
                 Err(e) => format!("Not connected: {e}"),
             };
-            if let Some(c) = lock(&conn).take() {
+            if let Some(c) = lock(&link.conn).take() {
                 let _ = c.shutdown(Shutdown::Both);
             }
-            *lock(&state) = ViewerState::Ended(why);
+            *lock(&link.state) = ViewerState::Ended(why);
         });
         viewer
     }
 
     pub fn state(&self) -> ViewerState {
-        lock(&self.state).clone()
+        lock(&self.link.state).clone()
     }
 
     /// Calls `f` with the picture if it changed since `seen`, and updates `seen`.
     pub fn picture(&self, seen: &mut u64, f: impl FnOnce(&Picture)) {
-        let v = self.version.load(Relaxed);
+        let v = self.link.version.load(Relaxed);
         if v != *seen {
             *seen = v;
-            f(&lock(&self.picture));
+            f(&lock(&self.link.picture));
         }
     }
 
@@ -803,33 +772,34 @@ impl Viewer {
         let _ = self.out.send(vec![8, on as u8]);
     }
 
-    /// Asks for what is copied on the other PC; it arrives by itself.
+    /// Asks for what is copied on the other PC; it arrives by itself.link.
     pub fn get_clipboard(&self) {
-        self.asked.store(true, Relaxed);
-        *lock(&self.note) = "Asking the other PC…".into();
+        self.link.asked.store(true, Relaxed);
+        *lock(&self.link.note) = "Asking the other PC…".into();
         let _ = self.out.send(vec![16]);
     }
 
     /// Sends what is copied on this PC.
     pub fn send_clipboard(&self) {
-        let (Some(tx), note) = (lock(&self.tx).clone(), self.note.clone()) else {
+        let link = self.link.clone();
+        let Some(tx) = lock(&link.tx).clone() else {
             return;
         };
-        *lock(&note) = "Sending…".into();
+        *lock(&link.note) = "Sending…".into();
         std::thread::spawn(move || {
             let r = send_clipboard(&tx).unwrap_or_else(|e| format!("Not sent: {e}"));
-            *lock(&note) = r;
+            *lock(&link.note) = r;
         });
     }
 
     /// The latest news about clipboard and files.
     pub fn note(&self) -> String {
-        lock(&self.note).clone()
+        lock(&self.link.note).clone()
     }
 
     pub fn stop(&self) {
-        self.stop.store(true, Relaxed);
-        if let Some(c) = &*lock(&self.conn) {
+        self.link.stop.store(true, Relaxed);
+        if let Some(c) = &*lock(&self.link.conn) {
             let _ = c.shutdown(Shutdown::Both);
         }
     }
@@ -892,12 +862,12 @@ mod tests {
         }
         let (w, h) = (200, 130); // 2 × 2 tiles, uneven edges
         let grey = vec![128u8; w * h * 4];
-        let m = encode_changes(&[], &grey, w, h).unwrap().unwrap();
+        let m = encode_changes(&[], &grey, w, h).unwrap();
         let mut p = Picture::default();
         p.apply(&m[1..]).unwrap();
         assert_eq!((p.width, p.height), (w, h));
         assert!(p.rgb.iter().all(|&v| v.abs_diff(128) < 4));
-        assert!(encode_changes(&grey, &grey, w, h).unwrap().is_none());
+        assert!(encode_changes(&grey, &grey, w, h).is_none());
         assert!(p.apply(&m[1..m.len() - 5]).is_err()); // cut off
     }
 }

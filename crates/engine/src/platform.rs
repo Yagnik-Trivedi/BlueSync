@@ -2,6 +2,9 @@
 //! QPC clock, Wi-Fi band, Ctrl+C hook. All `unsafe` in the engine lives here, in screen.rs and in clip.rs.
 
 use std::net::Ipv4Addr;
+use std::os::windows::io::AsRawHandle;
+use std::os::windows::process::CommandExt;
+use std::process::{Child, Command};
 use std::sync::OnceLock;
 
 use windows::Win32::Devices::FunctionDiscovery::{
@@ -28,13 +31,19 @@ use windows::Win32::System::Com::{
     STGM_READ,
 };
 use windows::Win32::System::Console::SetConsoleCtrlHandler;
+use windows::Win32::System::JobObjects::{
+    AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
+    SetInformationJobObject,
+};
 use windows::Win32::System::Performance::{QueryPerformanceCounter, QueryPerformanceFrequency};
 use windows::Win32::System::Power::{ES_CONTINUOUS, ES_SYSTEM_REQUIRED, SetThreadExecutionState};
 use windows::Win32::System::Registry::{
     HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW,
 };
 use windows::Win32::System::Threading::AvSetMmThreadCharacteristicsW;
-use windows::Win32::UI::WindowsAndMessaging::{MB_ICONWARNING, MessageBoxW};
+use windows::Win32::UI::Shell::ShellExecuteW;
+use windows::Win32::UI::WindowsAndMessaging::{MB_ICONWARNING, MessageBoxW, SW_SHOWNORMAL};
 use windows::core::{BOOL, Error, HSTRING, PCWSTR, Result, w};
 
 const BUFFER_100NS: i64 = 1_000_000; // 100 ms WASAPI buffer, in 100 ns units
@@ -233,8 +242,6 @@ pub fn message_box(text: &str) {
     }
 }
 
-/// Stops the laptop from going to sleep for as long as the calling thread lives.
-/// The screen may still turn off.
 const RUN_KEY: PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\Run");
 const RUN_NAME: PCWSTR = w!("BlueSync");
 
@@ -264,9 +271,46 @@ pub fn set_starts_with_windows(on: bool) -> std::io::Result<()> {
     r.ok().map_err(|e| std::io::Error::other(e.message()))
 }
 
+/// Stops the laptop from going to sleep for as long as the calling thread lives.
+/// The screen may still turn off.
 pub fn keep_awake() {
     // SAFETY: plain flag call for the current thread.
     unsafe { SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED) };
+}
+
+/// Opens a web address in the user's browser. On its own thread: Windows may handle other
+/// events of the calling one meanwhile, which a window's code does not expect.
+pub fn open_url(url: &str) {
+    let url = HSTRING::from(url);
+    std::thread::spawn(move || {
+        let _ = com_init_ui();
+        // SAFETY: the strings outlive the call.
+        unsafe { ShellExecuteW(None, w!("open"), &url, None, None, SW_SHOWNORMAL) };
+    });
+}
+
+/// Starts a command line program in a window of its own.
+pub fn new_console(command: &mut Command) -> std::io::Result<Child> {
+    const CREATE_NEW_CONSOLE: u32 = 0x10;
+    command.creation_flags(CREATE_NEW_CONSOLE).spawn()
+}
+
+/// Windows ends `child` when this program ends, however that happens.
+pub fn end_with_us(child: &Child) -> Result<()> {
+    let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
+    limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+    // SAFETY: `limits` outlives the call and its size is passed; the child's handle is open.
+    // The job's handle stays open on purpose: Windows closes it when this process ends.
+    unsafe {
+        let job = CreateJobObjectW(None, None)?;
+        SetInformationJobObject(
+            job,
+            JobObjectExtendedLimitInformation,
+            &limits as *const _ as *const _,
+            size_of_val(&limits) as u32,
+        )?;
+        AssignProcessToJobObject(job, HANDLE(child.as_raw_handle()))
+    }
 }
 
 #[derive(Clone, Copy)]

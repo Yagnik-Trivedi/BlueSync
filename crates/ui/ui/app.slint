@@ -453,12 +453,203 @@ export component ViewerWindow inherits Window {
     init => { keys.focus(); }
 }
 
+export struct ChatLine {
+    who: string,
+    text: string,
+}
+
+// A room that anyone with the code can join from anywhere.
+export component RoomWindow inherits Window {
+    title: "BlueSync online room";
+    icon: @image-url("../assets/icon.png");
+    preferred-width: 1000px;
+    preferred-height: 680px;
+    min-width: 880px;
+    min-height: 560px;
+    background: Theme.bg;
+    in property <bool> open;
+    in property <string> code;
+    in property <string> link;
+    in property <image> qr;
+    in property <string> problem;
+    in property <string> note;
+    in property <bool> no-tunnel;
+    in property <bool> casting;
+    in-out property <bool> locked;
+    in property <string> now;
+    in property <[string]> guests;
+    in property <[ChatLine]> requests;
+    in property <[ChatLine]> chat;
+    callback open-room();
+    callback close-room();
+    callback get-tunnel();
+    callback copy-link();
+    callback toggle-screen();
+    callback next-monitor();
+    callback set-locked(bool);
+    callback say(string);
+    callback take-request(int, bool);
+    callback remove-guest(int);
+    callback join(string);
+
+    HorizontalLayout {
+        padding: 18px;
+        spacing: 14px;
+
+        Card {
+            width: 370px;
+            ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    alignment: start;
+                    spacing: 10px;
+                    padding-right: 12px;
+                    Heading { text: open ? "Your room" : "Open a room"; }
+                    if !open: Label { text: "People anywhere in the world hear what this PC plays, in sync, and can chat and ask for songs. They need only a browser: no app, and not your Wi-Fi."; }
+                    if !open: Dim { text: "Everything this PC plays is sent, calls and notifications too. Your screen is sent only if you switch it on."; }
+                    if !open: HorizontalLayout {
+                        alignment: start;
+                        Button { text: "Open a room"; primary: true; clicked => { open-room(); } }
+                    }
+                    if open && no-tunnel: Label { text: "One thing is missing: cloudflared, a free program by Cloudflare that makes this PC reachable. No account is needed."; }
+                    if open && no-tunnel: HorizontalLayout {
+                        alignment: start;
+                        Button { text: "Install cloudflared"; primary: true; clicked => { get-tunnel(); } }
+                    }
+                    if open && !no-tunnel && link == "" && problem == "": Label { text: "Getting an address. This takes a few seconds…"; }
+                    if open && link != "": HorizontalLayout {
+                        alignment: center;
+                        Image {
+                            source: qr;
+                            width: 200px;
+                            height: 200px;
+                            image-rendering: pixelated;
+                            accessible-role: image;
+                            accessible-label: "QR code to join the room";
+                        }
+                    }
+                    if open && link != "": Text {
+                        text: "Room code " + code;
+                        color: Theme.text;
+                        font-size: 24px;
+                        font-weight: 700;
+                        horizontal-alignment: center;
+                    }
+                    if open && link != "": Dim { text: "Scan the QR code or send the link. With only the code: open ntfy.sh/bluesync-" + code + " in a browser and tap the link there, or type the code in BlueSync on another PC."; }
+                    if problem != "" && open: Label { text: problem; color: Theme.bad; }
+                    if open && link != "": HorizontalLayout {
+                        alignment: start;
+                        spacing: 8px;
+                        Button { text: "Copy link"; clicked => { copy-link(); } }
+                        Button { text: casting ? "Stop showing my screen" : "Show my screen"; clicked => { toggle-screen(); } }
+                    }
+                    if casting: HorizontalLayout {
+                        alignment: start;
+                        Button { text: "Next monitor"; clicked => { next-monitor(); } }
+                    }
+                    if open: CheckBox {
+                        text: "Let nobody new in";
+                        checked <=> locked;
+                        toggled => { set-locked(self.checked); }
+                    }
+                    if open: Dim { text: "Guests hear it about 3 seconds after you, all at the same moment. Do not open the room's page on this PC: it would echo."; }
+                    if open: HorizontalLayout {
+                        alignment: start;
+                        Button { text: "Close the room"; clicked => { close-room(); } }
+                    }
+                    if note != "": Label { text: note; }
+                    if !open: Rectangle { height: 1px; background: Theme.line; }
+                    if !open: Heading { text: "Join a room"; }
+                    if !open: HorizontalLayout {
+                        spacing: 8px;
+                        join-code := LineEdit {
+                            horizontal-stretch: 1;
+                            placeholder-text: "Room code (6 digits)";
+                            accessible-label: "Room code";
+                            accepted(t) => { join(t); }
+                        }
+                        Button { text: "Join"; clicked => { join(join-code.text); } }
+                    }
+                }
+            }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 14px;
+            Card {
+                vertical-stretch: 1;
+                Heading { text: "Asked for"; }
+                if now != "": Label { text: "Playing: " + now; }
+                ScrollView {
+                    vertical-stretch: 1;
+                    min-height: 80px;
+                    VerticalLayout {
+                        alignment: start;
+                        spacing: 8px;
+                        padding-right: 12px;
+                        if requests.length == 0: Dim { text: "What guests want to hear next appears here. Play opens the link, or searches for it on YouTube."; }
+                        for r[i] in requests: HorizontalLayout {
+                            spacing: 8px;
+                            Label { text: r.who + ": " + r.text; horizontal-stretch: 1; vertical-alignment: center; }
+                            Button { text: "Play"; accessible-label: "Play " + r.text; clicked => { take-request(i, true); } }
+                            Button { text: "Remove"; accessible-label: "Remove " + r.text; clicked => { take-request(i, false); } }
+                        }
+                    }
+                }
+            }
+            Card {
+                vertical-stretch: 2;
+                Heading { text: "Chat"; }
+                ScrollView {
+                    vertical-stretch: 1;
+                    changed content-height => { self.content-y = min(0px, self.visible-height - self.content-height); }
+                    min-height: 100px;
+                    VerticalLayout {
+                        alignment: start;
+                        spacing: 6px;
+                        padding-right: 12px;
+                        for c in chat: Label { text: c.who + ": " + c.text; }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    line := LineEdit {
+                        horizontal-stretch: 1;
+                        enabled: open;
+                        placeholder-text: "Message to the room";
+                        accessible-label: "Message to the room";
+                        accepted(t) => { say(t); self.text = ""; }
+                    }
+                    Button { text: "Send"; enabled: open; clicked => { say(line.text); line.text = ""; } }
+                }
+            }
+            Card {
+                Heading { text: "In the room: " + guests.length; }
+                if guests.length > 0: ScrollView {
+                    height: min(130px, guests.length * 40px);
+                    VerticalLayout {
+                        alignment: start;
+                        spacing: 6px;
+                        padding-right: 12px;
+                        for g[i] in guests: HorizontalLayout {
+                            spacing: 8px;
+                            Label { text: g; horizontal-stretch: 1; vertical-alignment: center; }
+                            Button { text: "Remove"; accessible-label: "Remove " + g; clicked => { remove-guest(i); } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 export component App inherits Window {
     title: "BlueSync";
     icon: @image-url("../assets/icon.png");
     preferred-width: 960px;
     preferred-height: 760px;
-    min-width: 720px;
+    min-width: 900px;
     min-height: 520px;
     background: Theme.bg;
 
@@ -491,6 +682,8 @@ export component App inherits Window {
     callback next-address();
     callback send-note(string);
     callback share-screen();
+    callback online-room();
+    in property <bool> room-open;
     in property <bool> casting;
     callback toggle-cast();
     callback cast-next-monitor();
@@ -555,6 +748,7 @@ export component App inherits Window {
                 checked <=> autostart;
                 toggled => { set-autostart(self.checked); }
             }
+            Button { text: room-open ? "Online room (open)" : "Online room"; clicked => { online-room(); } }
             Button { text: "Share screen"; clicked => { share-screen(); } }
             Button { text: "About"; clicked => { about.show(); } }
         }

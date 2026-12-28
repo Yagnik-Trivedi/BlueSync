@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#14171d"><meta name="referrer" content="no-referrer"><title>BlueSync room</title>
+<style>
+:root{color-scheme:dark;--bg:#14171d;--card:#1e222b;--line:#323844;--text:#eef0f5;--dim:#a3abbb;--go:#0b8468;--on:#3ecfa8}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,sans-serif}
+main{max-width:30rem;margin:auto;padding:1.25rem 1rem 3rem;display:grid;gap:.9rem}
+h1{font-size:1.4rem;margin:0}h2{font-size:1rem;margin:0 0 .6rem}p{margin:0}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:1rem;min-width:0}
+label{display:block;color:var(--dim);font-size:.9rem}label+label{margin-top:.8rem}
+input:not([type=range]){width:100%;margin-top:.25rem;padding:.7rem .8rem;font:inherit;color:var(--text);
+background:var(--bg);border:1px solid var(--line);border-radius:8px}
+#code{font-size:1.5rem;letter-spacing:.3em}
+input[type=range]{width:100%;height:2.2rem;margin:0;accent-color:var(--on)}
+button{font:600 1rem system-ui,sans-serif;color:#fff;background:var(--go);border:0;border-radius:8px;padding:.75rem 1.1rem}
+.quiet{background:#3b4252}:focus-visible{outline:3px solid var(--on);outline-offset:2px}
+#go{width:100%;font-size:1.15rem;padding:1rem;margin-top:1rem}
+#st{font-size:1.1rem}#st.playing{color:var(--on)}
+form.line{display:flex;gap:.5rem;margin-top:.7rem}form.line input{margin:0;min-width:0}
+.row{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.7rem}.dim{color:var(--dim);font-size:.88rem}
+#log{max-height:16rem;overflow-y:auto}#log p,#asks li{overflow-wrap:anywhere;margin:.25rem 0}
+#asks{margin:0;padding-left:1.4rem}b{color:var(--on);font-weight:600}
+#pic{display:block;width:100%;border-radius:8px;background:#000}
+#pic.full{position:fixed;inset:0;z-index:8;height:100%;border-radius:0;object-fit:contain}
+@media(min-width:60rem){body.in main{max-width:80rem;grid-template-columns:minmax(0,2fr) minmax(18rem,1fr);align-items:start}
+body.in #left,body.in #right{display:grid;gap:.9rem}body.in h1{grid-column:1/-1}}
+#left,#right{display:grid;gap:.9rem;min-width:0}
+</style></head><body>
+<main>
+<h1>BlueSync room</h1>
+<div id="left">
+<section>
+<p id="st" role="status">Tap Join, then keep this page open.</p>
+<div id="setup" style="margin-top:1rem">
+<label id="ask">Room code<input id="code" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="000000"></label>
+<label>Your name<input id="who" maxlength="40" autocomplete="off" placeholder="Shown to everyone in the room"></label>
+<button id="go">Join</button>
+</div>
+<p id="now" class="dim" hidden></p>
+<p id="stay" class="row" hidden><button id="quit" class="quiet">Leave</button></p>
+</section>
+<section id="scrbox" hidden>
+<canvas id="pic" role="img" aria-label="The host's screen"></canvas>
+<p class="row"><button id="big">Full screen</button><button id="hide" class="quiet">Hide, use less data</button></p>
+</section>
+<section id="knobs" hidden>
+<label>Volume<input id="vol" type="range" min="0" max="1" step="0.01" value="0.8"></label>
+<label>Delay: <span id="dv">0</span> ms (move it if you hear an echo with a device near you)<input id="dl" type="range" min="-500" max="500" step="10" value="0"></label>
+</section>
+</div>
+<div id="right" hidden>
+<section>
+<h2>What to play next</h2>
+<ol id="asks"></ol>
+<form id="want" class="line"><input id="song" maxlength="200" autocomplete="off" aria-label="What to play next" placeholder="A song, a film or a link"><button>Ask</button></form>
+</section>
+<section>
+<h2>Chat</h2>
+<div id="log" role="log" tabindex="0" aria-label="Chat"></div>
+<form id="say" class="line"><input id="msg" maxlength="200" autocomplete="off" aria-label="Message to the room" placeholder="Message to the room"><button>Send</button></form>
+</section>
+<section><h2>In the room</h2><p id="people" class="dim"></p></section>
+</div>
+<p class="dim">Sound stops if the screen turns off or you switch apps, so set a longer screen timeout. On mobile data, sound alone uses about 170 MB an hour; the picture uses much more.</p>
+</main>
+<script>
+/*shared.js*/
+// Protocol: crates/engine/src/room.rs
+let ctx, gain, ws, retry, inside = false, offset = null, best = [], delayMs = 3000, adj = 0, nextT = 0, played = 0;
+let shots = [], drawing = false, owed = 0;
+code.value = location.hash.slice(1); ask.hidden = /^\d{6}$/.test(code.value);
+who.value = localStorage.bsName || '';
+if (localStorage.bsAdj) { dl.value = localStorage.bsAdj; adj = +dl.value; dv.textContent = adj; }
+onhashchange = () => location.reload();
+go.onclick = () => {
+  if (!/^\d{6}$/.test(code.value.trim())) {
+    ask.hidden = false; code.focus(); st.textContent = 'Type the 6-digit room code.'; return;
+  }
+  localStorage.bsName = who.value; history.replaceState(null, '', '#' + code.value.trim());
+  if (navigator.audioSession) navigator.audioSession.type = 'playback';  // iPhone: ignore the silent switch
+  ctx = new AudioContext({ latencyHint: 'playback' });
+  gain = ctx.createGain(); gain.connect(ctx.destination);
+  gain.gain.setValueAtTime(0, ctx.currentTime);  // fade in
+  gain.gain.linearRampToValueAtTime(+vol.value, ctx.currentTime + 2);
+  ctx.resume(); awake();
+  show(true); st.textContent = 'Connecting…'; connect();
+};
+quit.onclick = () => leave('You left the room.');
+function show(on) {
+  setup.hidden = on; stay.hidden = knobs.hidden = right.hidden = !on; document.body.className = on ? 'in' : '';
+  if (!on) { now.hidden = true; screenOff(); }
+}
+function leave(why) {
+  clearTimeout(retry); ws.onclose = null; ws.close(); ctx.close(); ctx = gain = null; inside = false;
+  show(false); st.textContent = why; st.className = '';
+}
+const awake = () => navigator.wakeLock?.request('screen').catch(() => {});
+const send = (...f) => { if (ws && ws.readyState === 1) ws.send(f.join('\t')); };
+const ping = () => send('t', Math.round(performance.now() * 1000));
+setInterval(() => { if (inside) ping(); }, 1000);
+function connect() {
+  ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'); ws.binaryType = 'arraybuffer';
+  ws.onopen = () => send('join', code.value.trim(), who.value.replace(/\t/g, ' '));
+  ws.onclose = () => {
+    inside = false; screenOff(); st.className = '';
+    st.textContent = 'Disconnected, trying again… If it stays like this, ask the host for a new link.';
+    retry = setTimeout(connect, 2000);
+  };
+  ws.onmessage = e => typeof e.data === 'string' ? words(e.data.split('\t')) : bytes(e.data);
+}
+function line(where, name, text, tag) {
+  const p = document.createElement(tag), b = document.createElement('b');
+  b.textContent = name; p.append(b, ' ', text); where.append(p); return p;
+}
+function words([kind, ...f]) {
+  if (!ctx) return;
+  if (kind === 't') {
+    const t0 = +f[0], s = +f[1], t1 = performance.now() * 1000;
+    best.push([t1 - t0, s - (t0 + t1) / 2]); if (best.length > 32) best.shift();
+    offset = best.reduce((a, b) => b[0] < a[0] ? b : a)[1];  // the fastest round trip is the most exact
+  } else if (kind === 'ok') {
+    inside = true; delayMs = +f[0]; offset = null; best = []; nextT = 0; owed = 0; log.textContent = '';
+    for (let i = 0; i < 10; i++) setTimeout(ping, i * 100);
+  } else if (kind === 'no') {
+    ask.hidden = false; leave('Not let in: the code is wrong, or the room is full or locked.');
+  } else if (kind === 'out') leave('The host removed you from the room.');
+  else if (kind === 'bye') leave('The host closed the room.');
+  else if (kind === 'people') people.textContent = f.join(', ');
+  else if (kind === 'now') { now.hidden = !f[0]; now.textContent = 'Playing: ' + f[0]; }
+  else if (kind === 'chat') {
+    line(log, f[0] + ':', f[1], 'p'); while (log.children.length > 100) log.firstChild.remove();
+    log.scrollTop = log.scrollHeight;
+  } else if (kind === 'list') {
+    asks.textContent = ''; for (let i = 0; i + 1 < f.length; i += 2) line(asks, f[i] + ':', f[i + 1], 'li');
+  }
+}
+for (const [form, field, kind] of [[say, msg, 'say'], [want, song, 'ask']]) form.onsubmit = e => {
+  e.preventDefault();
+  if (inside && field.value.trim()) { send(kind, field.value.trim()); field.value = ''; }
+};
+vol.oninput = () => {
+  if (!gain) return;
+  gain.gain.cancelScheduledValues(0); gain.gain.setTargetAtTime(+vol.value, ctx.currentTime, 0.05);
+};
+dl.oninput = () => { adj = +dl.value; dv.textContent = adj; localStorage.bsAdj = adj; };
+document.addEventListener('visibilitychange', () => {
+  if (ctx && !document.hidden) { ctx.resume(); nextT = 0; awake(); } askMore();
+});
+document.addEventListener('click', () => { if (ctx && ctx.state !== 'running') ctx.resume(); });
+setInterval(() => {
+  if (!inside) return;
+  st.textContent = ctx.state !== 'running' ? 'Paused by the phone: tap the page to continue'
+    : played ? 'Playing, in sync with the room' : 'In the room. Waiting for the host to play something…';
+  st.className = played && ctx.state === 'running' ? 'playing' : ''; played = 0;
+}, 1500);
+function bytes(buf) {
+  if (!ctx) return;
+  const d = new DataView(buf), type = d.getUint8(0);
+  if (type === 7) screenOff();
+  else if (type === 6) { scrbox.hidden = false; shots.push(readTiles(buf)); owed++; askMore(); }
+  else if (type === 10) sound(d);
+}
+// ---- sound: IMA ADPCM, as in room.rs ----
+const STEPS = [7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,73,80,88,97,107,118,130,143,157,173,190,
+209,230,253,279,307,337,371,408,449,494,544,598,658,724,796,876,963,1060,1166,1282,1411,1552,1707,1878,2066,2272,2499,2749,
+3024,3327,3660,4026,4428,4871,5358,5894,6484,7132,7845,8630,9493,10442,11487,12635,13899,15289,16818,18500,20350,22385,
+24623,27086,29794,32767], BY = [-1, -1, -1, -1, 2, 4, 6, 8];
+function sound(d) {
+  if (offset === null || best.length < 5) return;
+  if (ctx.state !== 'running') { nextT = 0; return; }
+  const time = Number(d.getBigInt64(1, true)), rate = d.getUint32(9, true), frames = d.getUint16(13, true);
+  const ideal = ctxTimeAt((time - offset) / 1000 + delayMs + adj);
+  const when = Math.abs(ideal - nextT) < 0.02 ? nextT : ideal;  // stay contiguous unless 20 ms off
+  if (when < ctx.currentTime + 0.01) { nextT = 0; return; }     // too late: drop
+  played++;
+  const buf = ctx.createBuffer(2, frames, rate);
+  for (let c = 0; c < 2; c++) {
+    const out = buf.getChannelData(c); let v = d.getInt16(15 + 3 * c, true), i = d.getUint8(17 + 3 * c);
+    for (let k = 0; k < frames; k++) {
+      const n = d.getUint8(21 + k) >> 4 * c & 15, s = STEPS[i];
+      let by = s >> 3; if (n & 4) by += s; if (n & 2) by += s >> 1; if (n & 1) by += s >> 2;
+      v = Math.max(-32768, Math.min(32767, n & 8 ? v - by : v + by)); i = Math.max(0, Math.min(88, i + BY[n & 7]));
+      out[k] = v / 32768;
+    }
+  }
+  const src = ctx.createBufferSource(); src.buffer = buf;
+  src.playbackRate.value = 1 + Math.max(-0.003, Math.min(0.003, (when - ideal) * 0.3));  // steer, inaudibly
+  src.connect(gain); src.start(when);
+  nextT = when + frames / rate / src.playbackRate.value;
+}
+// ---- the host's screen ----
+function askMore() {  // no pictures are sent while nobody looks
+  if (document.hidden || pic.hidden || !ws || ws.readyState !== 1) return;
+  for (; owed > 0; owed--) ws.send(new Uint8Array([0]));
+}
+function screenOff() { shots = []; scrbox.hidden = true; pic.width = pic.width; small(); }
+function small() { pic.classList.remove('full'); if (document.fullscreenElement) document.exitFullscreen(); }
+(function draw() {
+  requestAnimationFrame(draw);
+  if (drawing || offset === null) return;
+  const due = [];
+  while (shots.length && (shots[0].t - offset) / 1000 + delayMs + adj <= performance.now() + 20) due.push(shots.shift());
+  if (!due.length) return;
+  drawing = true; paint(due).catch(() => {}).finally(() => { drawing = false; });
+})();
+big.onclick = () => {
+  if (pic.hidden) hide.onclick();
+  pic.classList.add('full'); document.documentElement.requestFullscreen?.().catch(() => {});  // not on iPhone
+};
+pic.onclick = small;
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) small(); });
+hide.onclick = () => { pic.hidden = !pic.hidden; hide.textContent = pic.hidden ? 'Show the screen' : 'Hide, use less data'; askMore(); };
+</script></body></html>

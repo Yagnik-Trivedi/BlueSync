@@ -5,6 +5,7 @@ pub mod cast;
 pub mod clip;
 pub mod platform;
 pub mod remote;
+pub mod room;
 pub mod screen;
 mod sender;
 pub mod session;

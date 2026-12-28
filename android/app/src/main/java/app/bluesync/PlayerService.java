@@ -57,10 +57,11 @@ public final class PlayerService extends Service implements Player.Listener {
             stopSelf();
             return START_NOT_STICKY;
         }
+        Notification n = ongoing(this, PLAYING, "BlueSync is playing the laptop's sound");
         if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(PLAYING_ID, playingNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+            startForeground(PLAYING_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
         } else {
-            startForeground(PLAYING_ID, playingNotification());
+            startForeground(PLAYING_ID, n);
         }
         wake.acquire();
         wifi.acquire();
@@ -84,12 +85,13 @@ public final class PlayerService extends Service implements Player.Listener {
         multicast.release();
     }
 
-    private Notification playingNotification() {
-        PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
-        PendingIntent stop = PendingIntent.getService(this, 1, new Intent(this, PlayerService.class).setAction(STOP), PendingIntent.FLAG_IMMUTABLE);
-        return new Notification.Builder(this, PLAYING)
+    /** The notification of a running service: opens the app, and has a Stop button. */
+    static Notification ongoing(Service s, String channel, String title) {
+        PendingIntent open = PendingIntent.getActivity(s, 0, new Intent(s, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent stop = PendingIntent.getService(s, 1, new Intent(s, s.getClass()).setAction(STOP), PendingIntent.FLAG_IMMUTABLE);
+        return new Notification.Builder(s, channel)
                 .setSmallIcon(R.drawable.ic_bars)
-                .setContentTitle("BlueSync is playing the laptop's sound")
+                .setContentTitle(title)
                 .setContentIntent(open)
                 .setOngoing(true)
                 .addAction(new Notification.Action.Builder(null, "Stop", stop).build())

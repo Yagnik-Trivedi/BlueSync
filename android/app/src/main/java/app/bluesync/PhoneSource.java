@@ -1,10 +1,8 @@
 package app.bluesync;
 
 import android.annotation.TargetApi;
-import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
-import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
@@ -53,7 +51,7 @@ public final class PhoneSource extends Service {
     private static final int RATE_HZ = 48_000, FPP = 240, DELAY_MS = 250, MAX_DELAY_MS = 1500;
     private static final int MAX_CLIENTS = 20, NOTE_COPIES = 3;
     private static final long ALIVE_US = 5_000_000, WRONG_CODE_PAUSE_US = 1_000_000, JUMP_US = 100_000;
-    private static final String STOP = "stop", CHANNEL = "source";
+    private static final String CHANNEL = "source";
     private static final byte[] BEACON = "BLUESYNC1".getBytes(StandardCharsets.US_ASCII);
 
     private static final class Client {
@@ -86,14 +84,14 @@ public final class PhoneSource extends Service {
     @Override
     @SuppressWarnings("deprecation") // the newer getParcelableExtra needs Android 13
     public int onStartCommand(Intent i, int flags, int id) {
-        if (i == null || STOP.equals(i.getAction())) {
+        if (i == null || PlayerService.STOP.equals(i.getAction())) {
             stopSelf();
             return START_NOT_STICKY;
         }
         if (running) return START_NOT_STICKY;
         getSystemService(NotificationManager.class).createNotificationChannel(
                 new NotificationChannel(CHANNEL, "Playing this phone's sound", NotificationManager.IMPORTANCE_LOW));
-        startForeground(NOTE_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
+        startForeground(NOTE_ID, PlayerService.ongoing(this, CHANNEL, "This phone's sound plays on the other devices"), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
         projection = getSystemService(MediaProjectionManager.class)
                 .getMediaProjection(i.getIntExtra(PhoneShare.RESULT, 0), i.getParcelableExtra(PhoneShare.DATA));
         projection.registerCallback(new MediaProjection.Callback() {
@@ -135,18 +133,6 @@ public final class PhoneSource extends Service {
         if (wake != null) wake.release();
         if (wifi != null) wifi.release();
         super.onDestroy();
-    }
-
-    private Notification notification() {
-        PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
-        PendingIntent stop = PendingIntent.getService(this, 3, new Intent(this, PhoneSource.class).setAction(STOP), PendingIntent.FLAG_IMMUTABLE);
-        return new Notification.Builder(this, CHANNEL)
-                .setSmallIcon(R.drawable.ic_bars)
-                .setContentTitle("This phone's sound plays on the other devices")
-                .setContentIntent(open)
-                .setOngoing(true)
-                .addAction(new Notification.Action.Builder(null, "Stop", stop).build())
-                .build();
     }
 
     private static long nowUs() {

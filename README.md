@@ -4,6 +4,7 @@ Play your laptop's audio in sync on several devices at once.
 
 - **Earphone mode:** up to 5 Bluetooth earphones/headphones/speakers, laptop speakers silent.
 - **Theater mode:** laptop speakers + up to 10 phones/laptops over Wi-Fi or the laptop's hotspot.
+- **Online room:** anyone, anywhere, listens in a browser, chats and asks for songs.
 
 Works with any app that plays sound: Netflix, Prime, YouTube (in any browser), WhatsApp, Instagram, games, media players.
 
@@ -22,6 +23,11 @@ cargo run -p ui --release
 - **Screen sharing and remote control:** press "Share screen" on both Windows PCs (same Wi-Fi). The one to be seen presses "Share my screen" and tells the other its address and one-time code. Its owner is then asked: don't allow, only see, or see and control. A red-edged bar with a Stop button stays on top while someone is connected. The connection is encrypted. Below the picture: next monitor, sound, and sending or getting what is copied (text or files; files arrive in Downloads\BlueSync). It cannot operate admin windows or the lock screen.
 - **From anywhere, PC from phone:** install [Tailscale](https://tailscale.com/download) (free for personal use) on the PC and the phone and sign in to the same account. In BlueSync press "Share screen" and tick "Let my paired phones use this PC"; scan the QR code (Android or iPhone). The first time, check the number and press "Pair this phone" on the PC; later it connects without asking. One finger clicks and drags, hold for a right click, two fingers scroll or zoom; buttons for the next monitor, the PC's sound, the clipboard and files. A bar with Stop stays on top of the PC's screen; Stop switches the access off. The PC must be on, awake, unlocked and running BlueSync.
 - **From anywhere, Android phone from PC:** same Tailscale setup. In the Android app enter the PC's address and press "Let the PC control this phone". Android asks every time before sharing; tapping and typing also needs "BlueSync: control from my PC" in its accessibility settings. Not possible with iPhones. Password fields cannot be typed into, and banking apps may show black.
+- **Online room** (never tried yet): press "Online room", then "Open a room". Guests on any network scan the QR code or open the link; they need only a browser. With only the 6-digit code: open `ntfy.sh/bluesync-<code>` in a browser and tap the link, or type the code in BlueSync on another PC. They hear what this PC plays, chat, and ask for songs; Play in the app opens the link or a YouTube search. Your screen is shown only if you switch it on (copy-protected video stays black). You can remove a guest or let nobody new in.
+  - **Needs once:** `cloudflared` on the PC that opens the room; the window has an install button (`winget install -e --id Cloudflare.cloudflared`). No account.
+  - **How it works:** the room is a small server on your own PC. cloudflared gives it a new public https address for every room, and the code is looked up on ntfy.sh, a public service.
+  - **Limits:** guests are about 3 s behind you, in sync with each other. At most 30, but your upload speed decides: about 0.4 Mbit/s for each guest's sound, many times that with the screen. A guest's sound uses about 170 MB an hour. Cloudflare offers these addresses for testing, without a guarantee; if one ends, the room gets a new address and guests must join again. Everything the PC plays is sent, calls too.
+  - **Privacy:** whoever has the code can join. The traffic is https but passes through Cloudflare, and anyone who guesses a code can read or replace its address on ntfy.sh, so prefer the QR code or link.
 - **Start with Windows:** tick it in the app. BlueSync then starts in the tray, silent; with access from anywhere switched on, the PC can be reached once you have signed in to Windows.
 - **Android phone as the source** (Android 10 or newer): in the app press "Start from this phone" and enter its room code on the other phones' apps or PC receivers (not the browser page). Turn that phone's volume down. Apps that forbid capture, like Spotify, stay silent.
 - **Linux** (from source, never tried yet): `scripts/bluesync-linux.sh build`, then `listen`, or `send` to play that computer's sound on every device and its own speakers. No window, screen sharing or browser page there.
@@ -63,7 +69,7 @@ BlueSync/
   PLAN.md         plan, phases, problems/fixes, decision log
   CLAUDE.md       rules for AI coding assistants working on this repo
   TESTING.md      hardware tests and their results
-  crates/engine   capture, Bluetooth/speaker outputs, network sender, phone page, CLI
+  crates/engine   capture, Bluetooth/speaker outputs, network sender, online room, web pages
   crates/net      packet format, clock sync, resampler, playout (shared with receivers)
   crates/receiver desktop receiver
   crates/ui       the BlueSync app (bluesync.exe), design in ui/app.slint
