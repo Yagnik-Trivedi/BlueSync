@@ -1,23 +1,24 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#14171d"><meta name="mobile-web-app-capable" content="yes"><title>BlueSync PC</title>
+<meta name="theme-color" content="#0c4a3e"><meta name="mobile-web-app-capable" content="yes"><title>BlueSync PC</title>
 <style>
 :root{color-scheme:dark}*{box-sizing:border-box}[hidden]{display:none!important}
-html,body{margin:0;height:100%;overflow:hidden;background:#14171d;color:#eef0f5;font:16px/1.45 system-ui,sans-serif;overscroll-behavior:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#0c4a3e;color:#ffffff;font:16px/1.45 system-ui,sans-serif;overscroll-behavior:none}
 body{display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-#start{margin:auto;padding:1.5rem;max-width:26rem}h1{font-size:1.4rem;margin:0 0 .5rem}
+#start{margin:auto;padding:1.5rem;max-width:26rem}h1{font-size:2.1rem;line-height:1.1;letter-spacing:-.02em;margin:0 0 .5rem}
 #number{font-size:2.4rem;font-weight:700;letter-spacing:.15em;margin:.5rem 0}
-label{color:#a3abbb;font-size:.9rem}input{width:100%;margin:.25rem 0 1rem;padding:.7rem .8rem;font:inherit;color:inherit;background:#1e222b;border:1px solid #323844;border-radius:8px}
-button{font:600 .95rem system-ui,sans-serif;color:#fff;background:#3b4252;border:0;border-radius:8px;padding:.7rem .8rem;min-width:2.9rem}
-button.on,#go{background:#0b8468}#go{width:100%;padding:1rem}:focus-visible{outline:3px solid #3ecfa8}
+label{color:#bfe8d6;font-size:.9rem}input{width:100%;margin:.25rem 0 1rem;padding:.7rem .8rem;font:inherit;color:inherit;background:#08352c;border:1px solid #6fa394;border-radius:14px}
+button{font:600 .95rem system-ui,sans-serif;color:#fff;background:#2b6156;border:0;border-radius:99px;min-height:2.75rem;flex:none;padding:.6rem 1rem;min-width:2.9rem}
+button.on,#go{color:#10211d;background:#ffc23d}#go{width:100%;padding:1rem}:focus-visible{outline:3px solid #ffc23d}
 #view{flex:1;min-height:0;position:relative;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #pic{position:absolute;left:0;top:0;transform-origin:0 0}
 #keys{display:flex;gap:.4rem;padding:.4rem;overflow-x:auto;flex:none}
 #more{position:fixed;inset:0;z-index:5;background:#000a;display:grid;place-items:center;padding:1rem;overflow:auto}
-#more>div{background:#1e222b;border:1px solid #323844;border-radius:12px;padding:1rem;width:100%;max-width:30rem}
+#more>div{background:#08352c;border-radius:26px;padding:1rem;width:100%;max-width:30rem}
 #more p{margin:0 0 .7rem}.row{display:flex;flex-wrap:wrap;gap:.5rem}#got a{color:#3ecfa8;display:block;padding:.5rem 0;overflow-wrap:anywhere}
-#text{width:100%;font:inherit;color:inherit;background:#14171d;border:1px solid #323844;border-radius:8px;padding:.6rem;margin-bottom:.6rem}
+#text{width:100%;font:inherit;color:inherit;background:#0c4a3e;border:1px solid #6fa394;border-radius:14px;padding:.6rem;margin-bottom:.6rem}
+::placeholder{color:#bfe8d6;opacity:.8}
 #type{position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;padding:0;border:0;font-size:16px}
 </style></head><body>
 <div id="start"><h1>Control this PC</h1><p id="st" role="status"></p><p id="number" hidden></p>

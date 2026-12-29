@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="paper">#15211E</color>
+    <color name="field">#1F2E2A</color>
+    <color name="edge">#6B817A</color>
+    <color name="ink">#EDF4F1</color>
+    <color name="dim">#A5B8B1</color>
+    <color name="line">#2F423C</color>
+    <color name="button">#2B6156</color>
+</resources>

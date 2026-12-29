@@ -28,7 +28,7 @@ public final class PlayerService extends Service implements Player.Listener {
     private PowerManager.WakeLock wake;
     private WifiManager.WifiLock wifi;
     private WifiManager.MulticastLock multicast;
-    private int nextNote = PLAYING_ID + 1;
+    private static int nextNote = PLAYING_ID + 1;
 
     @Override
     public IBinder onBind(Intent i) {
@@ -39,7 +39,6 @@ public final class PlayerService extends Service implements Player.Listener {
     public void onCreate() {
         NotificationManager nm = getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel(PLAYING, "Playing", NotificationManager.IMPORTANCE_LOW));
-        nm.createNotificationChannel(new NotificationChannel(MESSAGES, "Messages", NotificationManager.IMPORTANCE_HIGH));
 
         wake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "bluesync:play");
         WifiManager wm = getApplicationContext().getSystemService(WifiManager.class);
@@ -108,9 +107,16 @@ public final class PlayerService extends Service implements Player.Listener {
     @Override
     public void onNote(String name, String text) {
         addChat(name + ": " + text);
-        PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+        pop(this, name, text);
+    }
+
+    static synchronized void pop(Service s, String name, String text) {
+        NotificationManager nm = s.getSystemService(NotificationManager.class);
+        nm.createNotificationChannel(new NotificationChannel(MESSAGES, "Messages", NotificationManager.IMPORTANCE_HIGH));
+        PendingIntent open = PendingIntent.getActivity(s, 0, new Intent(s, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
         // Does nothing if the user did not allow notifications; the app still lists it.
-        getSystemService(NotificationManager.class).notify(nextNote++, new Notification.Builder(this, MESSAGES)
+        nextNote = nextNote % 900 + 2; // the ids from 1000 belong to the running services
+        nm.notify(nextNote, new Notification.Builder(s, MESSAGES)
                 .setSmallIcon(R.drawable.ic_bars)
                 .setContentTitle(name)
                 .setContentText(text)

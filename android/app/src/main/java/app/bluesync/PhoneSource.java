@@ -1,5 +1,6 @@
 package app.bluesync;
 
+import android.annotation.SuppressLint;
 import android.annotation.TargetApi;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -139,23 +140,29 @@ public final class PhoneSource extends Service {
         return System.nanoTime() / 1000;
     }
 
+    /** What the phone's apps play, 16 bit stereo. MainActivity asked for the permission. */
+    @SuppressLint("MissingPermission")
+    static AudioRecord listen(MediaProjection projection, int rateHz) {
+        return new AudioRecord.Builder()
+                .setAudioPlaybackCaptureConfig(new AudioPlaybackCaptureConfiguration.Builder(projection)
+                        .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
+                        .addMatchingUsage(AudioAttributes.USAGE_GAME)
+                        .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
+                        .build())
+                .setAudioFormat(new AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(rateHz)
+                        .setChannelMask(AudioFormat.CHANNEL_IN_STEREO)
+                        .build())
+                .setBufferSizeInBytes(rateHz / 5 * 4)
+                .build();
+    }
+
     private void capture() {
         Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO);
         AudioRecord in = null;
         try {
-            in = new AudioRecord.Builder()
-                    .setAudioPlaybackCaptureConfig(new AudioPlaybackCaptureConfiguration.Builder(projection)
-                            .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
-                            .addMatchingUsage(AudioAttributes.USAGE_GAME)
-                            .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
-                            .build())
-                    .setAudioFormat(new AudioFormat.Builder()
-                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                            .setSampleRate(RATE_HZ)
-                            .setChannelMask(AudioFormat.CHANNEL_IN_STEREO)
-                            .build())
-                    .setBufferSizeInBytes(RATE_HZ / 5 * 4)
-                    .build();
+            in = listen(projection, RATE_HZ);
             in.startRecording();
             short[] pcm = new short[FPP * 2];
             ByteBuffer out = ByteBuffer.allocate(23 + FPP * 4).order(ByteOrder.LITTLE_ENDIAN);

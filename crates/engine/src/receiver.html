@@ -1,66 +1,47 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#14171d"><title>BlueSync</title>
+<meta name="theme-color" content="#0c4a3e"><title>BlueSync</title>
 <style>
-:root{color-scheme:dark;--bg:#14171d;--card:#1e222b;--line:#323844;--text:#eef0f5;--dim:#a3abbb;--go:#0b8468;--on:#3ecfa8}
-*{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,sans-serif}
-main{max-width:30rem;margin:auto;padding:1.25rem 1rem 3rem;display:grid;gap:.9rem}
-h1{font-size:1.4rem;margin:0}h2{font-size:1rem;margin:0 0 .6rem}p{margin:0}
-section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:1rem}
-label{display:block;color:var(--dim);font-size:.9rem}label+label{margin-top:.8rem}
-input:not([type=range]){width:100%;margin-top:.25rem;padding:.7rem .8rem;font:inherit;color:var(--text);
-background:var(--bg);border:1px solid var(--line);border-radius:8px}
-#code{font-size:1.5rem;letter-spacing:.3em}
-input[type=range]{width:100%;height:2.2rem;margin:0;accent-color:var(--on)}
-button,.btn{display:inline-block;font:600 1rem system-ui,sans-serif;color:#fff;background:var(--go);border:0;border-radius:8px;
-padding:.75rem 1.1rem;text-decoration:none}
-:focus-visible{outline:3px solid var(--on);outline-offset:2px}
-#go{width:100%;font-size:1.15rem;padding:1rem;margin-top:1rem}#go.stop{background:#4a5263}
-#st{font-size:1.1rem}#st.playing{color:var(--on)}
-#say{display:flex;gap:.5rem}#say input{margin:0;min-width:0}
-.row{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.7rem}.quiet{background:#3b4252}
-small,.dim{color:var(--dim);font-size:.88rem}
-#pic{display:block;width:100%;border-radius:8px;background:#000}
-#pic.full{position:fixed;inset:0;z-index:8;height:100%;border-radius:0;object-fit:contain}
+/*shared.css*/
+main section{padding-bottom:1rem;border-bottom:1px solid var(--line)}summary{min-height:2.75rem;cursor:pointer}
 #pop{position:fixed;inset:0 0 auto;z-index:9;padding:.6rem;display:grid;gap:.5rem;justify-items:center;pointer-events:none}
-#pop button{pointer-events:auto;width:100%;max-width:30rem;padding:1rem;font-size:1.15rem;text-align:left;color:#14171d;
-background:#fff;border-left:6px solid var(--go);overflow-wrap:anywhere;box-shadow:0 6px 24px #000a}
-</style></head><body>
+#pop button{pointer-events:auto;justify-content:flex-start;width:100%;max-width:30rem;padding:1rem 1.25rem;font-size:1.15rem;text-align:left;color:var(--ink);
+background:var(--mint);border-radius:22px;overflow-wrap:anywhere;box-shadow:0 6px 24px #0008}
+</style></head><body class="wide">
 <div id="pop" role="alert"></div>
-<main>
-<h1>BlueSync</h1>
-<section>
-<p id="st" role="status">Tap Start, then keep this page open.</p>
-<div id="setup" style="margin-top:1rem">
+<header>
+<div class="top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h2v6H3zM7 6h2v12H7zM11 3h2v18h-2zM15 6h2v12h-2zM19 9h2v6h-2z"/></svg><b>BlueSync</b></div>
+<h1>In time with the laptop</h1>
+<p id="st" class="dim" role="status">Tap Start, then keep this page open.</p>
+<div id="setup">
 <label id="ask">Room code<input id="code" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="000000"></label>
 <label>Name of this phone<input id="who" maxlength="40" autocomplete="off" placeholder="Shown to the others"></label>
 </div>
-<button id="go">Start</button>
-</section>
 <section id="scrbox" hidden>
-<h2>The laptop's screen</h2>
 <canvas id="pic" role="img" aria-label="The laptop's screen"></canvas>
-<p class="row"><button id="big">Full screen</button><button id="hide" class="quiet">Hide</button></p>
+<p class="row"><button id="big" class="gold">Full screen</button><button id="hide">Hide</button></p>
 </section>
 <section>
-<label>Volume<input id="vol" type="range" min="0" max="1" step="0.01" value="0.8"></label>
-<label>Delay: <span id="dv">0</span> ms (move it if you hear an echo)<input id="dl" type="range" min="-200" max="300" step="5" value="0"></label>
+<label><span class="val" id="vv"></span>Volume<input id="vol" type="range" min="0" max="1" step="0.01" value="0.8"></label>
+<label><span class="val"><span id="dv">0</span> ms</span>Delay<input id="dl" type="range" min="-200" max="300" step="5" value="0"></label>
+<p class="dim">Move the delay if you hear an echo.</p>
 </section>
-<section>
-<h2>Message to everyone</h2>
-<form id="say"><input id="msg" maxlength="200" autocomplete="off" aria-label="Message to everyone" placeholder="Pops up on every device"><button>Send</button></form>
-</section>
+<button id="go">Start</button>
+</header>
+<main>
+<section><form id="say"><label>Message to everyone<input id="msg" maxlength="200" autocomplete="off" placeholder="Pops up on every device"></label><button>Send</button></form></section>
 <section id="appbox" hidden>
 <h2>Play with the screen off</h2>
 <p class="dim">The Android app keeps playing when you lock the phone or use other apps.</p>
-<p class="row"><a class="btn" href="/app.apk">Get the app</a><a class="btn quiet" id="openapp" href="#">Open it</a></p>
+<p class="row"><a class="btn gold" href="/app.apk">Get the app</a><a class="btn" id="openapp" href="#">Open it</a></p>
 </section>
-<p><small id="tip">Sound stops if the screen turns off or you switch apps, so set a longer screen timeout. For the best sync use the phone's own speaker, not Bluetooth.</small></p>
-<details><summary class="dim">Connection details</summary><small id="info">Not connected.</small></details>
+<p id="tip" class="dim">Sound stops if the screen turns off or you switch apps, so set a longer screen timeout. For the best sync use the phone's own speaker, not Bluetooth.</p>
+<details><summary class="dim">Connection details</summary><p id="info" class="dim">Not connected.</p></details>
 </main>
 <script>
 /*shared.js*/
+const percent = () => { vv.textContent = Math.round(vol.value * 100) + '%'; };
+percent(); vol.addEventListener('input', percent);
 // Same binary protocol as the desktop receiver (crates/net/src/proto.rs).
 let ctx, gain, ws, offset = null, best = [], delayMs = 250, adj = 0, nextT = 0;
 // needMs: smallest capture→ear delay this phone can play at (its audio output may be slow).
@@ -282,7 +263,7 @@ document.addEventListener('fullscreenchange', () => { if (!document.fullscreenEl
 document.addEventListener('visibilitychange', askMore);
 hide.onclick = () => { pic.hidden = !pic.hidden; hide.textContent = pic.hidden ? 'Show' : 'Hide'; askMore(); };
 if (only) {
-  document.querySelectorAll('section,h1,details,#tip').forEach(e => { if (!e.contains(st) && e !== scrbox) e.hidden = true; });
+  document.querySelectorAll('section,h1,main,.top').forEach(e => { if (!e.contains(st) && e !== scrbox) e.hidden = true; });
   setup.hidden = go.hidden = true; pic.classList.add('full');
   adj = +only[1]; room = +code.value; st.textContent = 'Connecting…'; connectScreen();
 }

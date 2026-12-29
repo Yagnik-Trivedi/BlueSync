@@ -17,7 +17,8 @@ use crate::cast::{self, Cast, Next};
 use crate::platform;
 
 const RECEIVER_HTML: &str = include_str!("receiver.html");
-pub(crate) const SHARED_JS: &str = include_str!("shared.js");
+const SHARED_CSS: &str = include_str!("shared.css");
+const SHARED_JS: &str = include_str!("shared.js");
 const ALIVE: Duration = Duration::from_secs(5);
 /// Upper bound on the network delay a slow phone can push everyone to.
 const MAX_NET_DELAY_MS: u32 = 1500;
@@ -140,6 +141,12 @@ impl Gate {
         }
         Some(code == self.code)
     }
+}
+
+/// The page with the parts that several pages use.
+pub(crate) fn with_shared(html: &str) -> String {
+    html.replace("/*shared.css*/", SHARED_CSS)
+        .replace("/*shared.js*/", SHARED_JS)
 }
 
 /// Single line, limited length; `None` if nothing is left.
@@ -445,7 +452,7 @@ fn serve(mut s: TcpStream, from: SocketAddr, stop: &AtomicBool, seen: &SeenMap, 
             return;
         }
         let page = if same_pc { SAME_PC_HTML } else { RECEIVER_HTML };
-        let page = page.replace("/*shared.js*/", SHARED_JS).replace(
+        let page = with_shared(page).replace(
             "const hasApk = false;",
             if apk.is_some() {
                 "const hasApk = true;"

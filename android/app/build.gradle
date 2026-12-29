@@ -12,6 +12,9 @@ android {
     }
     buildTypes {
         release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "keep.pro"
             // Installed directly from the laptop, not from a store: the local debug key is
             // enough. Updates must come from a build made with the same key.
             signingConfig signingConfigs.debug
@@ -22,3 +25,23 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 }
+
+dependencies {
+    implementation "com.github.mwiede:jsch:2.28.0" // SSH, for the public address of a room
+    implementation "com.google.zxing:core:3.5.3"   // QR code
+}
+
+// The guests' page is the PC's: put together here as with_shared() in sender.rs does.
+def pageDir = layout.buildDirectory.dir("page")
+def page = tasks.register("page") {
+    def from = file("../../crates/engine/src")
+    inputs.files(["room.html", "shared.css", "shared.js"].collect { new File(from, it) })
+    outputs.dir(pageDir)
+    doLast {
+        def text = { new File(from, it).getText("UTF-8") }
+        new File(outputs.files.singleFile, "room.html").setText(text("room.html")
+                .replace("/*shared.css*/", text("shared.css")).replace("/*shared.js*/", text("shared.js")), "UTF-8")
+    }
+}
+android.sourceSets.main.assets.srcDir(pageDir)
+preBuild.dependsOn(page)

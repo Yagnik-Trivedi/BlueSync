@@ -6,16 +6,16 @@ Only one receiver page per phone, and never open the receiver page on the laptop
 
 | # | Test | Needs | Steps | Pass when |
 |---|------|-------|-------|-----------|
-| T1 | Phone browser (Theater) | 1 phone, same Wi-Fi or hotspot | Theater mode, Capture from = laptop speakers, tick nothing, Start. Phone: open the QR address, tap Start, play a song on the laptop | Laptop silent, phone plays the song cleanly, no echo, status says Playing |
+| T1 | Phone browser (Theater) | 1 phone, same Wi-Fi or hotspot | Theater mode, Capture from = laptop speakers, use no device, Start. Phone: open the QR address, tap Start, play a song on the laptop | Laptop silent, phone plays the song cleanly, no echo, status says Playing |
 | T2 | Restore on Stop | — | After T1, press Stop | Speakers unmuted, default output back as before |
 | T3 | Crash restore | — | Start, then end `bluesync.exe` in Task Manager; reopen the app | Speakers and default output restored |
-| T4 | One Bluetooth device (Earphone) | 1 BT device | Earphone mode, Capture from = speakers, tick the device, Start, play a song | Laptop silent, device plays cleanly, status Playing, 0 dropouts after 5 min |
+| T4 | One Bluetooth device (Earphone) | 1 BT device | Earphone mode, Capture from = speakers, "Use it" on the device, Start, play a song | Laptop silent, device plays cleanly, status Playing, 0 dropouts after 5 min |
 | T5 | Disconnect and rejoin | 1 BT device | During T4, turn the device off, wait 10 s, turn it on | Status goes Not connected, then Playing again by itself |
-| T6 | 2–3 BT devices in sync | 2–3 BT devices | Tick all, Start, Test clicks. Move delay sliders until the clicks sound like one click | Clicks line up; settings are kept after restarting the app |
+| T6 | 2–3 BT devices in sync | 2–3 BT devices | "Use it" on all, Start, Test clicks. Use – and + until the clicks sound like one click | Clicks line up; settings are kept after restarting the app |
 | T7 | Mic auto-align | 2+ BT devices | During T6, press Auto-align with mic, hold each device near the laptop mic | Delays change, clicks line up within about 10 ms |
 | T8 | Long run | 2–3 BT devices | Play music for 60 min | No growing drift, no cracks (with 2.4 GHz Wi-Fi off or on 5 GHz) |
 | T1b | Auto delay for slow phones | 1 phone | As T1, wait 30 s | Phone line: "delay N ms" with no "waiting for the laptop"; app shows Audio delay of about N ms |
-| T9 | Speakers + phones (Theater) | VB-Cable installed, 1 phone | Capture from = CABLE Input, tick laptop speakers (delay 0, it follows the phones), phone as in T1 | Laptop speakers and phone play together without an echo |
+| T9 | Speakers + phones (Theater) | VB-Cable installed, 1 phone | Capture from = CABLE Input, "Use it" on the laptop speakers (delay 0, it follows the phones), phone as in T1 | Laptop speakers and phone play together without an echo |
 | T10 | Desktop receiver | a 2nd PC | On it: `cargo run -p receiver --release`, during T1 | It plays in time with the phone; keeps playing after switching its output device |
 | T11 | Volume keys | — | During T1 or T4, press the laptop's volume and mute keys | Laptop is silent again within about a second |
 | T12 | Second copy | — | Start the app again while it runs | A box says it is already running; the first copy keeps playing |
@@ -37,7 +37,7 @@ Only one receiver page per phone, and never open the receiver page on the laptop
 | T29 | Consent | 2 Windows PCs | A presses "Don't allow"; again with no answer for 60 s; again with 3 wrong codes; press Stop on the bar while B is connected | B never sees anything without consent; Stop cuts B off at once |
 | T30 | Screen on phones | 1 phone, then more | Theater, Start, join, "Show my screen on the phones", play a video with speech | Picture appears; lips match the sound; full screen and Hide work; no new sound gaps |
 | T31 | Screen off | 1 phone | During T30 press Stop on the bar; show again; press Stop in the app | The picture disappears at once each time |
-| T32 | Screen in the Android app | 1 Android phone | During T30, in the app: "See the laptop's screen" | Full-screen picture in time with the app's sound |
+| T32 | Screen in the Android app | 1 Android phone | During T30, in the app: "The laptop's screen" | Full-screen picture in time with the app's sound |
 | T33 | Pair a phone | PC and phone with Tailscale, same account | Tick "Let my paired phones use this PC", scan the QR code, Connect | PC asks and shows the phone's number; nothing is visible before "Pair this phone" |
 | T34 | PC from phone, far away | Phone on mobile data, Wi-Fi off | Open the page: click, drag, right click, scroll, zoom, type, Copy/Paste | Works without a question; the bar with Stop is on the PC's screen |
 | T35 | Cut off | As T34 | Press Stop on the bar; switch on again; press Remove | Phone is cut off at once both times; after Remove it must be paired again |
@@ -45,7 +45,7 @@ Only one receiver page per phone, and never open the receiver page on the laptop
 | T38 | Several monitors | PC with 2 monitors | "Next monitor" in PC to PC sharing, on the phone page and while casting | The other monitor appears and clicks land where they should |
 | T39 | Sound in remote control | As T34, then two PCs | Switch Sound on | The PC's sound is heard there and still on the PC; no growing delay |
 | T40 | Clipboard and files | As T34, then two PCs | Copy text, then two files, get them; send text and a file back | Text can be pasted; files are complete in Downloads\BlueSync; an existing name gets a number |
-| T41 | Start with Windows | PC only | Tick it, sign out and in | Only the tray icon appears, nothing plays; the icon opens the window; unticking removes it |
+| T41 | Start with Windows | PC only | Tick it under Settings, sign out and in | Only the tray icon appears, nothing plays; the icon opens the window; unticking removes it |
 | T42 | Phone as source | Android 10+ phone, 1 other device | "Start from this phone", play YouTube, volume down | The other device plays; messages arrive; Stop ends it |
 | T43 | Linux | Linux PC, 1 phone with the app | `bluesync-linux.sh build`, then `send`; Ctrl+C | Phone and the PC's own speakers play in sync; the normal output is back afterwards |
 | T44 | Online room by QR | PC with cloudflared, 1 phone on mobile data (Wi-Fi off) | "Online room", "Open a room", wait for the QR code, scan it, Join, play a song | The phone plays it about 3 s later without gaps; the PC still plays normally |
@@ -55,6 +55,12 @@ Only one receiver page per phone, and never open the receiver page on the laptop
 | T48 | Screen in the room | T44 | "Show my screen", play a video with speech, then Stop on the bar | Lips match the sound; Stop removes the picture at once |
 | T49 | Who may join | 2 guests | Wrong code; "Let nobody new in"; Remove a guest, who then tries again | None of them gets in; the others hear no gap |
 | T50 | The room ends | T44 | Close the room; open one again and end `bluesync.exe` in Task Manager | The page says it is closed or lost; no `cloudflared.exe` is left; the old link is dead |
+| T51 | Room hosted by a phone | Android 10+ phone on mobile data, 1 other phone on another network | App: "Host an online room", "Open a room", allow; play a YouTube song. Other phone: scan the QR code, Join | An address appears within about 15 s; the guest hears the song about 6 s later; note any gaps and whether the app says the tunnel is busy |
+| T52 | Long phone room | T51, 2 guests | 30 min of music, at the end lock the host's phone | Both guests stay together; if the address changes, the app shows the new one; after locking, the room either goes on (older Androids) or closes properly |
+| T53 | Phone host's controls | T51 | Guest chats, asks for a song by name and with a link; host answers, Play, ×; "Let nobody new in"; send a guest out, who then tries again | Same as T47 and T49; messages pop up on the host while the app is in the background |
+| T54 | Phone room by code | T51, 1 PC | On the PC: "Online room", type the code | The room opens in the PC's browser |
+| T55 | Phone room ends | T51 | Close the room; open one again and stop it from the notification | The page says the host closed it; the old link is dead |
+| T56 | New design | PC, 1 phone | Open every tab and section, light and dark, small window, large text on the phone | Everything readable, nothing cut off |
 | T37 | Without Tailscale | PC only | Tick the box with Tailscale off, then connect it | Says it is not connected, then continues by itself |
 | T20 | Laptop changes Wi-Fi | 2 networks, 1 phone | During T18, move laptop and phone to the other network, scan the new QR code | QR code changes within about 6 s and the phone plays again |
 
@@ -78,3 +84,7 @@ Report for each: pass/fail, what you heard, and the status text shown in the app
   notifications, window closing). Only build and lint were run, no unit tests, and no room was ever
   opened. Do `cargo test` first, then T1, T2, T24, T27, T30, T36, then T44–T50.
   The whole room list needs 2 phones, one of them on mobile data, and a 2nd PC for part of T45.
+- 2026-12-29: new design everywhere, and rooms hosted by an Android phone. Only build and lint were run;
+  the screens were looked at as pictures with sample data. No unit tests, and no phone has run
+  this app version or hosted a room. Do T1, T2, the Android app tests and T56 first, then T51: it decides whether the free
+  tunnel is good enough. T51-T55 need 2 phones (one Android 10+), 2 guests for T52 and T53, and a PC for T54.

@@ -33,7 +33,7 @@ use crate::cast::{Cast, Next};
 use crate::clip::{self, Clip, Saving};
 use crate::remote::{Picture, clean_name, decode_input};
 use crate::screen::{Injector, Input};
-use crate::sender::{SHARED_JS, is_timeout, lock, random_code};
+use crate::sender::{is_timeout, lock, random_code, with_shared};
 use crate::sound::Tap;
 use crate::{platform, store};
 
@@ -260,7 +260,7 @@ fn serve(mut tcp: TcpStream, from: SocketAddr, shared: &Shared) {
 }
 
 pub(crate) fn page(tcp: &mut TcpStream, html: &str) {
-    let html = html.replace("/*shared.js*/", SHARED_JS);
+    let html = with_shared(html);
     let reply = format!(
         "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nX-Frame-Options: DENY\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{html}",
         html.len()

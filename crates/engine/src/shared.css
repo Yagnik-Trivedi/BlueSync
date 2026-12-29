@@ -1,0 +1,29 @@
+/* Put into receiver.html and room.html. Colours as in crates/ui/ui/app.slint. */
+:root{color-scheme:light;--pine:#0c4a3e;--deep:#08352c;--glass:#2b6156;--mint:#bfe8d6;--leaf:#3ecfa8;--gold:#ffc23d;--paper:#f3f6f4;--ink:#10211d;--dim:#51635d;--line:#d5dfda}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html{background:var(--pine)}
+body{margin:0;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;color:#fff;font:16px/1.45 system-ui,"Segoe UI",sans-serif}
+h1,h2,p,ol{margin:0}h1{font-size:2.1rem;line-height:1.1;letter-spacing:-.02em;overflow-wrap:anywhere}h2{font-size:1.2rem}
+header,main{width:100%;padding:1.25rem;display:grid;gap:1rem;align-content:start}
+header>*,main>*{min-width:0}
+main{flex:1;background:var(--paper);color:var(--ink);border-radius:28px 28px 0 0}
+.top{display:flex;align-items:center;gap:.6rem;min-height:2.75rem;font-size:1.2rem;font-weight:700}.top b{flex:1}
+.top svg{width:1.75rem;height:1.75rem;fill:var(--gold)}
+label{display:block;font-weight:600}label .val{float:right;font-weight:400;color:var(--mint)}
+.dim{color:var(--dim);font-size:.95rem}header .dim{color:var(--mint)}
+input:not([type=range]){display:block;width:100%;min-width:0;min-height:2.9rem;margin-top:.35rem;padding:.6rem .9rem;font:inherit;
+color:var(--ink);background:#fff;border:1px solid #7f938c;border-radius:14px}
+#setup{display:grid;gap:1rem}#code{font-size:1.6rem;font-weight:700;letter-spacing:.3em}
+input[type=range]{display:block;width:100%;height:2.75rem;margin:0;accent-color:var(--gold);color-scheme:dark}
+button,.btn{display:inline-flex;align-items:center;justify-content:center;min-height:2.75rem;padding:.5rem 1.15rem;border:0;border-radius:99px;
+font:600 1rem system-ui,"Segoe UI",sans-serif;text-decoration:none;color:#fff;background:var(--glass);cursor:pointer}
+main button,main .btn{background:var(--pine)}.gold,main .gold{color:var(--ink);background:var(--gold)}
+#go{width:100%;min-height:3.5rem;font-size:1.3rem;font-weight:700;color:var(--ink);background:var(--gold)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}main :focus-visible{outline-color:var(--pine)}
+form{display:flex;gap:.5rem;align-items:flex-end}form label{flex:1;min-width:0}
+.row{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.7rem}
+#pic{display:block;width:100%;border-radius:18px;background:#000}
+#pic.full{position:fixed;inset:0;z-index:8;height:100%;border-radius:0;object-fit:contain}
+@media(min-width:60rem){body.wide{display:grid;grid-template-columns:minmax(0,3fr) minmax(22rem,2fr);height:100vh}
+.wide header{padding:2rem;overflow-y:auto}.wide main{width:auto;margin:1.25rem 1.25rem 1.25rem 0;padding:1.75rem;border-radius:28px;overflow-y:auto}}
+@media(max-width:59.99rem){header,main{padding-inline:max(1.25rem,calc(50% - 17rem))}}

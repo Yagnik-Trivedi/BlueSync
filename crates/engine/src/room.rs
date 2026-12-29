@@ -258,10 +258,13 @@ fn curl(args: &[&str]) -> Command {
     c
 }
 
-/// Only addresses of quick tunnels: anybody can post on ntfy.sh.
+/// Only addresses of the tunnels that rooms use (a phone's: Tunnel.java): anybody can post
+/// on ntfy.sh.
 fn is_room_address(s: &str) -> bool {
-    (s.strip_prefix("https://"))
-        .and_then(|s| s.strip_suffix(".trycloudflare.com"))
+    let name = s.strip_prefix("https://").unwrap_or_default();
+    [".trycloudflare.com", ".app.lhr.life", ".lhr.life"]
+        .iter()
+        .find_map(|end| name.strip_suffix(end))
         .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'))
 }
 
@@ -712,11 +715,13 @@ mod tests {
     #[test]
     fn only_tunnel_addresses() {
         assert!(is_room_address("https://a-b-c.trycloudflare.com"));
+        assert!(is_room_address("https://d84506fd3c9993.app.lhr.life"));
         for bad in [
             "http://a.trycloudflare.com",
             "https://evil.com/.trycloudflare.com",
             "https://.trycloudflare.com",
             "https://a.trycloudflare.com.evil.com",
+            "https://evil.com/.lhr.life",
             "closed",
         ] {
             assert!(!is_room_address(bad), "{bad}");

@@ -1,74 +1,51 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#14171d"><meta name="referrer" content="no-referrer"><title>BlueSync room</title>
+<meta name="theme-color" content="#0c4a3e"><meta name="referrer" content="no-referrer"><title>BlueSync room</title>
 <style>
-:root{color-scheme:dark;--bg:#14171d;--card:#1e222b;--line:#323844;--text:#eef0f5;--dim:#a3abbb;--go:#0b8468;--on:#3ecfa8}
-*{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,sans-serif}
-main{max-width:30rem;margin:auto;padding:1.25rem 1rem 3rem;display:grid;gap:.9rem}
-h1{font-size:1.4rem;margin:0}h2{font-size:1rem;margin:0 0 .6rem}p{margin:0}
-section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:1rem;min-width:0}
-label{display:block;color:var(--dim);font-size:.9rem}label+label{margin-top:.8rem}
-input:not([type=range]){width:100%;margin-top:.25rem;padding:.7rem .8rem;font:inherit;color:var(--text);
-background:var(--bg);border:1px solid var(--line);border-radius:8px}
-#code{font-size:1.5rem;letter-spacing:.3em}
-input[type=range]{width:100%;height:2.2rem;margin:0;accent-color:var(--on)}
-button{font:600 1rem system-ui,sans-serif;color:#fff;background:var(--go);border:0;border-radius:8px;padding:.75rem 1.1rem}
-.quiet{background:#3b4252}:focus-visible{outline:3px solid var(--on);outline-offset:2px}
-#go{width:100%;font-size:1.15rem;padding:1rem;margin-top:1rem}
-#st{font-size:1.1rem}#st.playing{color:var(--on)}
-form.line{display:flex;gap:.5rem;margin-top:.7rem}form.line input{margin:0;min-width:0}
-.row{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.7rem}.dim{color:var(--dim);font-size:.88rem}
-#log{max-height:16rem;overflow-y:auto}#log p,#asks li{overflow-wrap:anywhere;margin:.25rem 0}
-#asks{margin:0;padding-left:1.4rem}b{color:var(--on);font-weight:600}
-#pic{display:block;width:100%;border-radius:8px;background:#000}
-#pic.full{position:fixed;inset:0;z-index:8;height:100%;border-radius:0;object-fit:contain}
-@media(min-width:60rem){body.in main{max-width:80rem;grid-template-columns:minmax(0,2fr) minmax(18rem,1fr);align-items:start}
-body.in #left,body.in #right{display:grid;gap:.9rem}body.in h1{grid-column:1/-1}}
-#left,#right{display:grid;gap:.9rem;min-width:0}
+/*shared.css*/
+#asks{list-style:none;padding:0}#asks li{display:flex;flex-direction:row-reverse;justify-content:space-between;gap:.75rem;padding:.6rem 0;
+border-bottom:1px solid var(--line);font-weight:600;overflow-wrap:anywhere}#asks b{flex:none;max-width:40%;color:var(--dim);font-weight:400}
+#log{display:flex;flex-direction:column;align-items:flex-start;gap:.5rem;min-height:8rem;max-height:45vh;overflow-y:auto}
+#log p{max-width:85%;padding:.55rem .9rem;border-radius:18px 18px 18px 4px;background:#fff;overflow-wrap:anywhere}
+#log .me{align-self:flex-end;border-radius:18px 18px 4px 18px;background:var(--mint)}#log .me b{display:none}
 </style></head><body>
-<main>
-<h1>BlueSync room</h1>
-<div id="left">
-<section>
-<p id="st" role="status">Tap Join, then keep this page open.</p>
-<div id="setup" style="margin-top:1rem">
+<header>
+<div class="top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h2v6H3zM7 6h2v12H7zM11 3h2v18h-2zM15 6h2v12h-2zM19 9h2v6h-2z"/></svg><b id="title">Online room</b><button id="quit" hidden>Leave</button></div>
+<div>
+<p id="st" class="dim" role="status">Tap Join, then keep this page open.</p>
+<h1 id="now">Listen together, wherever you are</h1>
+</div>
+<div id="setup">
 <label id="ask">Room code<input id="code" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="000000"></label>
 <label>Your name<input id="who" maxlength="40" autocomplete="off" placeholder="Shown to everyone in the room"></label>
 <button id="go">Join</button>
 </div>
-<p id="now" class="dim" hidden></p>
-<p id="stay" class="row" hidden><button id="quit" class="quiet">Leave</button></p>
-</section>
 <section id="scrbox" hidden>
 <canvas id="pic" role="img" aria-label="The host's screen"></canvas>
-<p class="row"><button id="big">Full screen</button><button id="hide" class="quiet">Hide, use less data</button></p>
+<p class="row"><button id="big" class="gold">Full screen</button><button id="hide">Hide, use less data</button></p>
 </section>
 <section id="knobs" hidden>
-<label>Volume<input id="vol" type="range" min="0" max="1" step="0.01" value="0.8"></label>
-<label>Delay: <span id="dv">0</span> ms (move it if you hear an echo with a device near you)<input id="dl" type="range" min="-500" max="500" step="10" value="0"></label>
+<label><span class="val" id="vv"></span>Volume<input id="vol" type="range" min="0" max="1" step="0.01" value="0.8"></label>
+<label><span class="val"><span id="dv">0</span> ms</span>Delay<input id="dl" type="range" min="-500" max="500" step="10" value="0"></label>
+<p class="dim">Move the delay if you hear an echo with a device near you.</p>
 </section>
-</div>
-<div id="right" hidden>
-<section>
-<h2>What to play next</h2>
-<ol id="asks"></ol>
-<form id="want" class="line"><input id="song" maxlength="200" autocomplete="off" aria-label="What to play next" placeholder="A song, a film or a link"><button>Ask</button></form>
-</section>
-<section>
-<h2>Chat</h2>
-<div id="log" role="log" tabindex="0" aria-label="Chat"></div>
-<form id="say" class="line"><input id="msg" maxlength="200" autocomplete="off" aria-label="Message to the room" placeholder="Message to the room"><button>Send</button></form>
-</section>
-<section><h2>In the room</h2><p id="people" class="dim"></p></section>
-</div>
 <p class="dim">Sound stops if the screen turns off or you switch apps, so set a longer screen timeout. On mobile data, sound alone uses about 170 MB an hour; the picture uses much more.</p>
+</header>
+<main id="right" hidden>
+<form id="want"><label>What should play next?<input id="song" maxlength="200" autocomplete="off" placeholder="A song, a film or a link"></label><button class="gold">Ask</button></form>
+<ol id="asks" aria-label="Asked for"></ol>
+<div id="log" role="log" tabindex="0" aria-label="Chat"></div>
+<form id="say"><label>Chat<input id="msg" maxlength="200" autocomplete="off" placeholder="Write something"></label><button>Send</button></form>
+<p class="dim">In the room: <span id="people"></span></p>
 </main>
 <script>
 /*shared.js*/
 // Protocol: crates/engine/src/room.rs
 let ctx, gain, ws, retry, inside = false, offset = null, best = [], delayMs = 3000, adj = 0, nextT = 0, played = 0;
 let shots = [], drawing = false, owed = 0;
+const percent = () => { vv.textContent = Math.round(vol.value * 100) + '%'; };
+percent(); vol.addEventListener('input', percent);
+const TITLE = now.textContent, mine = new Set();
 code.value = location.hash.slice(1); ask.hidden = /^\d{6}$/.test(code.value);
 who.value = localStorage.bsName || '';
 if (localStorage.bsAdj) { dl.value = localStorage.bsAdj; adj = +dl.value; dv.textContent = adj; }
@@ -88,8 +65,9 @@ go.onclick = () => {
 };
 quit.onclick = () => leave('You left the room.');
 function show(on) {
-  setup.hidden = on; stay.hidden = knobs.hidden = right.hidden = !on; document.body.className = on ? 'in' : '';
-  if (!on) { now.hidden = true; screenOff(); }
+  setup.hidden = on; quit.hidden = knobs.hidden = right.hidden = !on; document.body.className = on ? 'wide' : '';
+  title.textContent = on ? 'Room ' + code.value.trim() : 'Online room'; now.textContent = on ? 'Welcome' : TITLE;
+  if (!on) screenOff();
 }
 function leave(why) {
   clearTimeout(retry); ws.onclose = null; ws.close(); ctx.close(); ctx = gain = null; inside = false;
@@ -127,17 +105,18 @@ function words([kind, ...f]) {
   } else if (kind === 'out') leave('The host removed you from the room.');
   else if (kind === 'bye') leave('The host closed the room.');
   else if (kind === 'people') people.textContent = f.join(', ');
-  else if (kind === 'now') { now.hidden = !f[0]; now.textContent = 'Playing: ' + f[0]; }
+  else if (kind === 'now') now.textContent = f[0] || 'Welcome';
   else if (kind === 'chat') {
-    line(log, f[0] + ':', f[1], 'p'); while (log.children.length > 100) log.firstChild.remove();
+    const p = line(log, f[0], f[1], 'p'); if (mine.has(f[1]) && f[0] === (who.value.trim() || 'Someone')) p.className = 'me';
+    while (log.children.length > 100) log.firstChild.remove();
     log.scrollTop = log.scrollHeight;
   } else if (kind === 'list') {
-    asks.textContent = ''; for (let i = 0; i + 1 < f.length; i += 2) line(asks, f[i] + ':', f[i + 1], 'li');
+    asks.textContent = ''; for (let i = 0; i + 1 < f.length; i += 2) line(asks, f[i], f[i + 1], 'li');
   }
 }
 for (const [form, field, kind] of [[say, msg, 'say'], [want, song, 'ask']]) form.onsubmit = e => {
   e.preventDefault();
-  if (inside && field.value.trim()) { send(kind, field.value.trim()); field.value = ''; }
+  if (inside && field.value.trim()) { mine.add(field.value.trim()); send(kind, field.value.trim()); field.value = ''; }
 };
 vol.oninput = () => {
   if (!gain) return;

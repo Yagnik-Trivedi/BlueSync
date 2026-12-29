@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources><!-- as in crates/ui/ui/app.slint; the green top is the same in light and dark -->
+    <color name="pine">#0C4A3E</color>
+    <color name="glass">#2B6156</color>
+    <color name="mint">#BFE8D6</color>
+    <color name="leaf">#3ECFA8</color>
+    <color name="gold">#FFC23D</color>
+    <color name="on_gold">#10211D</color>
+    <color name="paper">#F3F6F4</color>
+    <color name="field">#FFFFFF</color>
+    <color name="edge">#7F938C</color>
+    <color name="ink">#10211D</color>
+    <color name="dim">#51635D</color>
+    <color name="line">#D5DFDA</color>
+    <color name="button">#0C4A3E</color>
+</resources>

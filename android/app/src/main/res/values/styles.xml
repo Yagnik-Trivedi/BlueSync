@@ -1,8 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="App" parent="android:Theme.DeviceDefault.DayNight">
+    <!-- The one that follows light and dark exists from Android 10: values-v29. -->
+    <style name="Base" parent="android:Theme.DeviceDefault.Light" />
+    <style name="App" parent="Base">
         <item name="android:windowActionBar">false</item>
         <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">@color/pine</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:statusBarColor">@color/pine</item>
+        <item name="android:navigationBarColor">@color/pine</item>
         <item name="android:colorAccent">#0B8468</item>
     </style>
 </resources>

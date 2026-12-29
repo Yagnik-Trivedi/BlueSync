@@ -8,6 +8,12 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.media.projection.MediaProjectionManager;
 import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
+import android.graphics.Bitmap;
+import android.graphics.Typeface;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -16,26 +22,49 @@ import android.os.Looper;
 import android.provider.Settings;
 import android.text.InputFilter;
 import android.text.InputType;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowInsets;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
+import android.widget.Switch;
 import android.widget.TextView;
 
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.WriterException;
+import com.google.zxing.common.BitMatrix;
+import com.google.zxing.qrcode.QRCodeWriter;
+
+import java.util.List;
+import java.util.Locale;
 import java.util.function.IntConsumer;
 
-/** The only screen: join with a room code, volume, delay, messages. */
+/** The only screen: play along with the laptop on top, everything else in sections below. */
 public final class MainActivity extends Activity {
-    private static final int DELAY_MIN_MS = -200, DELAY_MAX_MS = 300, ASK_CAPTURE = 1, ASK_SOURCE = 2;
+    private static final int DELAY_MIN_MS = -200, DELAY_MAX_MS = 300, ASK_CAPTURE = 1, ASK_SOURCE = 2, ASK_ROOM = 3;
+    static volatile boolean visible;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private LinearLayout list;
     private View setup, screen;
-    private TextView status, delayLabel, chat, pcStatus, sourceStatus;
+    private TextView title, status, delayLabel, chat, pcStatus, sourceStatus;
     private EditText code, host, name, message, pc;
     private Button go, share, source;
+    private final View[] bars = new View[5];
+
+    // The online room's section:
+    private View roomClosed, roomOpen;
+    private TextView roomProblem, roomCode, roomNow, roomLink;
+    private ImageView roomQr;
+    private Switch roomLock;
+    private LinearLayout roomAsked, roomChat, roomGuests;
+    private RoomService shownRoom;
+    private String shownLink;
+    private int shownVersion;
 
     private static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences("bluesync", MODE_PRIVATE);
@@ -52,70 +81,112 @@ public final class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        list = column();
-        int pad = dp(20);
-        list.setPadding(pad, pad, pad, pad);
+        LinearLayout list = column(), top = column(), sheet = column();
+        list.addView(top);
+        list.addView(sheet, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        top.setPadding(dp(20), dp(16), dp(20), dp(24));
+        float r = dp(28);
+        GradientDrawable paper = new GradientDrawable();
+        paper.setColor(getColor(R.color.paper));
+        paper.setCornerRadii(new float[] {r, r, r, r, 0, 0, 0, 0});
+        sheet.setBackground(paper);
+        sheet.setPadding(dp(20), dp(12), dp(20), dp(20));
         ScrollView scroll = new ScrollView(this);
-        scroll.setFitsSystemWindows(true);
+        scroll.setFillViewport(true);
         scroll.addView(list);
+        scroll.setOnApplyWindowInsetsListener((v, i) -> { // newer Androids draw below the system bars
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets in = i.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                v.setPadding(in.left, in.top, in.right, in.bottom);
+            } else {
+                v.setPadding(i.getSystemWindowInsetLeft(), i.getSystemWindowInsetTop(), i.getSystemWindowInsetRight(), i.getSystemWindowInsetBottom());
+            }
+            return i;
+        });
         setContentView(scroll);
 
-        text(list, "BlueSync", 26);
-        status = text(list, "", 17);
+        TextView brand = text(top, "BlueSync", 20, R.color.gold);
+        brand.setTypeface(Typeface.DEFAULT_BOLD);
+        android.graphics.drawable.Drawable logo = getDrawable(R.drawable.ic_bars).mutate();
+        logo.setTint(getColor(R.color.gold));
+        logo.setBounds(0, 0, dp(28), dp(28));
+        brand.setCompoundDrawablesRelative(logo, null, null, null);
+        brand.setCompoundDrawablePadding(dp(10));
+        brand.setGravity(Gravity.CENTER_VERTICAL);
+        brand.setTextColor(0xFFFFFFFF);
 
+        LinearLayout beat = new LinearLayout(this);
+        beat.setGravity(Gravity.CENTER);
+        beat.setMinimumHeight(dp(130));
+        int[] tall = {42, 78, 114, 78, 42};
+        for (int k = 0; k < bars.length; k++) {
+            bars[k] = new View(this);
+            LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(dp(32), dp(tall[k]));
+            at.setMargins(dp(7), 0, dp(7), 0);
+            beat.addView(bars[k], at);
+        }
+        top.addView(beat);
+
+        title = heading(top, "", 32, 0xFFFFFFFF);
+        status = text(top, "", 16, R.color.mint);
         LinearLayout fields = column();
-        list.addView(fields);
+        top.addView(fields);
         setup = fields;
         code = field(fields, "Room code shown on the laptop", InputType.TYPE_CLASS_NUMBER, 6);
         name = field(fields, "Name of this phone", InputType.TYPE_CLASS_TEXT, 40);
         host = field(fields, "Laptop address (leave empty to find it)", InputType.TYPE_CLASS_PHONE, 15);
         name.setText(prefs(this).getString("name", Build.MODEL));
-        go = button(list, "Start", v -> startOrStop());
 
-        screen = button(list, "See the laptop's screen", v -> {
-            Player p = PlayerService.player;
-            String url = p == null ? null : p.screenUrl();
-            if (url != null) startActivity(new Intent(this, ScreenActivity.class).putExtra(ScreenActivity.URL, url));
-        });
-
-        text(list, "Volume", 14);
-        slider(list, "Volume", 100, prefs(this).getInt("volume", 80), v -> {
+        TextView volumeLabel = text(top, "Volume " + prefs(this).getInt("volume", 80) + "%", 16, R.color.mint);
+        slider(top, "Volume", 100, prefs(this).getInt("volume", 80), v -> {
             prefs(this).edit().putInt("volume", v).apply();
+            volumeLabel.setText("Volume " + v + "%");
             Player p = PlayerService.player;
             if (p != null) p.volume = v / 100f;
         });
-        delayLabel = text(list, "", 14);
-        slider(list, "Delay", DELAY_MAX_MS - DELAY_MIN_MS, trimMs(this) - DELAY_MIN_MS, v -> {
+        delayLabel = text(top, "", 16, R.color.mint);
+        slider(top, "Delay", DELAY_MAX_MS - DELAY_MIN_MS, trimMs(this) - DELAY_MIN_MS, v -> {
             int ms = v + DELAY_MIN_MS;
             prefs(this).edit().putInt("trim_ms", ms).apply();
             Player p = PlayerService.player;
             if (p != null) p.trimMs = ms;
         });
+        go = button(top, "Start", true, v -> startOrStop());
+        go.setTextSize(20);
+        go.setMinHeight(dp(58));
 
-        message = field(list, "Message to everyone", InputType.TYPE_CLASS_TEXT, 200);
-        button(list, "Send", v -> send());
-        chat = text(list, "", 16);
+        screen = row(sheet, "The laptop's screen", "Watch it full screen", v -> {
+            Player p = PlayerService.player;
+            String url = p == null ? null : p.screenUrl();
+            if (url != null) startActivity(new Intent(this, ScreenActivity.class).putExtra(ScreenActivity.URL, url));
+        });
+
+        LinearLayout notes = section(sheet, "Message everyone", "Pops up on every device");
+        chat = text(notes, "", 16, R.color.ink);
+        message = field(notes, "Write something", InputType.TYPE_CLASS_TEXT, 200);
+        button(notes, "Send", false, v -> send());
 
         if (Build.VERSION.SDK_INT >= 29) {
-            text(list, "Play this phone's sound on the others", 20);
-            text(list, "The others join with BlueSync (app or PC receiver, not the browser page). Turn this phone's volume down to avoid an echo. Some apps, like Spotify, do not allow it.", 14);
-            source = button(list, "", v -> playFromPhone());
-            sourceStatus = text(list, "", 17);
+            roomSection(section(sheet, "Host an online room", "Anyone, anywhere hears this phone"));
+
+            LinearLayout play = section(sheet, "Play this phone's sound", "On the other devices on this Wi-Fi");
+            text(play, "The others join with BlueSync (app or PC receiver, not the browser page). Turn this phone's volume down to avoid an echo. Some apps, like Spotify, do not allow it.", 15, R.color.dim);
+            sourceStatus = text(play, "", 17, R.color.ink);
+            source = button(play, "", true, v -> capture(PhoneSource.running, PhoneSource.class, ASK_SOURCE));
         }
 
-        text(list, "My PC, from anywhere", 20);
-        text(list, "Needs Tailscale on both. On the PC: BlueSync, Share screen, switch on access from anywhere; it shows the address.", 14);
-        pc = field(list, "PC address, like 100.101.102.103", InputType.TYPE_CLASS_PHONE, 15);
+        LinearLayout far = section(sheet, "My PC, from anywhere", "Control it, or let it control this phone");
+        text(far, "Needs Tailscale on both. On the PC: BlueSync, Share screen, switch on access from anywhere; it shows the address.", 15, R.color.dim);
+        pc = field(far, "PC address, like 100.101.102.103", InputType.TYPE_CLASS_PHONE, 15);
         pc.setText(prefs(this).getString("pc", ""));
-        button(list, "Control the PC", v -> {
+        button(far, "Control the PC", true, v -> {
             String to = pcAddress();
             if (to != null) startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("http://" + to + ":49404/")));
         });
-        share = button(list, "", v -> sharePhone());
-        pcStatus = text(list, "", 14);
+        share = button(far, "", false, v -> sharePhone());
+        pcStatus = text(far, "", 15, R.color.ink);
 
-        text(list, "If the sound stops with the screen off, exclude BlueSync from battery saving:", 14);
-        button(list, "Battery settings", v -> {
+        row(sheet, "Sound stops with the screen off?", "Exclude BlueSync from battery saving", v -> {
             try {
                 startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
             } catch (android.content.ActivityNotFoundException e) {
@@ -138,17 +209,21 @@ public final class MainActivity extends Activity {
     @Override
     protected void onStart() {
         super.onStart();
+        visible = true;
         refresh();
     }
 
     @Override
     protected void onStop() {
         super.onStop();
+        visible = false;
         handler.removeCallbacksAndMessages(null);
     }
 
     private void refresh() {
         Player p = PlayerService.player;
+        title.setText(p == null ? "Play along with a laptop" : "In time with the laptop");
+        for (View b : bars) b.setBackground(pill(getColor(p == null ? R.color.glass : R.color.leaf)));
         go.setText(p == null ? "Start" : "Stop");
         setup.setVisibility(p == null ? View.VISIBLE : View.GONE);
         screen.setVisibility(p != null && p.screenUrl() != null ? View.VISIBLE : View.GONE);
@@ -157,12 +232,14 @@ public final class MainActivity extends Activity {
         share.setText(PhoneShare.running ? "Stop sharing this phone" : "Let the PC control this phone");
         pcStatus.setText(PhoneShare.status);
         if (source != null) {
+            refreshRoom();
             source.setText(PhoneSource.running ? "Stop" : "Start from this phone");
             sourceStatus.setText(PhoneSource.status());
         }
         delayLabel.setText("Delay " + trimMs(this) + " ms (move it if you hear an echo)");
         synchronized (PlayerService.chat) {
             chat.setText(String.join("\n", PlayerService.chat));
+            chat.setVisibility(PlayerService.chat.isEmpty() ? View.GONE : View.VISIBLE);
         }
         handler.removeCallbacksAndMessages(null);
         handler.postDelayed(this::refresh, 500);
@@ -226,20 +303,21 @@ public final class MainActivity extends Activity {
                 .show();
     }
 
-    private void playFromPhone() {
-        if (PhoneSource.running) {
-            stopService(new Intent(this, PhoneSource.class));
+    /** Starts what sends this phone's sound, after Android's questions; or stops it. */
+    private void capture(boolean running, Class<?> service, int request) {
+        if (running) {
+            stopService(new Intent(this, service));
         } else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[] {Manifest.permission.RECORD_AUDIO}, ASK_SOURCE);
+            requestPermissions(new String[] {Manifest.permission.RECORD_AUDIO}, request);
         } else {
-            askCapture(ASK_SOURCE);
+            askCapture(request);
         }
     }
 
     @Override
     public void onRequestPermissionsResult(int request, String[] names, int[] results) {
-        if (request == ASK_SOURCE && results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
-            askCapture(ASK_SOURCE);
+        if ((request == ASK_SOURCE || request == ASK_ROOM) && results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
+            askCapture(request);
         }
     }
 
@@ -251,9 +329,11 @@ public final class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         if (result != RESULT_OK || data == null) return;
-        if (request == ASK_SOURCE) {
+        if (request == ASK_SOURCE || request == ASK_ROOM) {
+            boolean room = request == ASK_ROOM;
             stopService(new Intent(this, PlayerService.class)); // it cannot also listen
-            startForegroundService(new Intent(this, PhoneSource.class)
+            stopService(new Intent(this, room ? PhoneSource.class : RoomService.class)); // one use of the sound at a time
+            startForegroundService(new Intent(this, room ? RoomService.class : PhoneSource.class)
                     .putExtra(PhoneShare.RESULT, result)
                     .putExtra(PhoneShare.DATA, data));
             return;
@@ -285,6 +365,134 @@ public final class MainActivity extends Activity {
         new Thread(() -> p.sendNote(t)).start(); // no network on the main thread
     }
 
+    // ---- the online room ----
+
+    private void roomSection(LinearLayout to) {
+        LinearLayout closed = column(), open = column();
+        roomProblem = text(to, "", 16, R.color.ink);
+        to.addView(closed);
+        to.addView(open);
+        roomClosed = closed;
+        roomOpen = open;
+        text(closed, "Friends join with a QR code or 6 digits, with only a browser. They hear what this phone plays about "
+                + Room.DELAY_MS / 1000 + " seconds later, all together, and can chat and ask for songs. Up to 10 people.\n\n"
+                + "Everything this phone plays is sent, not your screen or the microphone. Some apps, like Spotify, do not allow it. "
+                + "Keep the phone unlocked: newer Androids close the room when it locks. "
+                + "It goes through the free service localhost.run, and uses about 120 MB an hour for each guest.", 15, R.color.dim);
+        button(closed, "Open a room", true, v -> capture(false, RoomService.class, ASK_ROOM));
+
+        roomQr = new ImageView(this);
+        roomQr.setContentDescription("QR code of the room");
+        LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(dp(220), dp(220));
+        at.setMargins(0, dp(8), 0, dp(4));
+        open.addView(roomQr, at);
+        text(open, "Room code", 15, R.color.dim);
+        roomCode = heading(open, "", 38, getColor(R.color.ink));
+        roomLink = text(open, "", 15, R.color.dim);
+        roomLink.setTextIsSelectable(true);
+        button(open, "Send the link", true, v -> {
+            if (shownLink == null || shownLink.isEmpty()) return;
+            Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, shownLink);
+            startActivity(Intent.createChooser(send, "Send the link"));
+        });
+        roomLock = new Switch(this);
+        roomLock.setText("Let nobody new in");
+        roomLock.setTextSize(16);
+        roomLock.setMinHeight(dp(52));
+        roomLock.setOnCheckedChangeListener((b, on) -> {
+            if (shownRoom != null) shownRoom.room.setLocked(on);
+        });
+        open.addView(roomLock);
+
+        roomNow = text(open, "", 17, R.color.ink);
+        heading(open, "Up next", 20, getColor(R.color.ink));
+        roomAsked = column();
+        open.addView(roomAsked);
+        heading(open, "Chat", 20, getColor(R.color.ink));
+        roomChat = column();
+        open.addView(roomChat);
+        EditText say = field(open, "Message to the room", InputType.TYPE_CLASS_TEXT, 200);
+        button(open, "Send", false, v -> {
+            if (shownRoom != null) shownRoom.room.say(say.getText().toString());
+            say.setText("");
+            refresh();
+        });
+        heading(open, "In the room", 20, getColor(R.color.ink));
+        roomGuests = column();
+        open.addView(roomGuests);
+        button(open, "Close the room", false, v -> capture(true, RoomService.class, ASK_ROOM));
+    }
+
+    private void refreshRoom() {
+        RoomService s = RoomService.instance;
+        if (s != shownRoom) {
+            shownRoom = s;
+            shownLink = null;
+            shownVersion = -1;
+            if (s != null) roomLock.setChecked(s.room.locked());
+        }
+        roomClosed.setVisibility(s == null ? View.VISIBLE : View.GONE);
+        roomOpen.setVisibility(s == null ? View.GONE : View.VISIBLE);
+        String problem = s == null ? RoomService.lastProblem : s.problem;
+        roomProblem.setText(problem);
+        roomProblem.setVisibility(problem.isEmpty() ? View.GONE : View.VISIBLE);
+        if (s == null) return;
+
+        String digits = String.format(Locale.ROOT, "%06d", s.room.code);
+        String link = s.link.isEmpty() ? "" : s.link + "/#" + digits;
+        if (!link.equals(shownLink)) {
+            shownLink = link;
+            roomCode.setText(digits);
+            roomLink.setText(link.isEmpty() ? "Getting an address…" : link);
+            roomQr.setVisibility(link.isEmpty() ? View.GONE : View.VISIBLE);
+            if (!link.isEmpty()) roomQr.setImageDrawable(qr(link));
+        }
+        int version = s.room.version();
+        if (version == shownVersion) return;
+        shownVersion = version;
+
+        String now = s.room.now();
+        roomNow.setText(now.isEmpty() ? "" : "Playing: " + now);
+        roomNow.setVisibility(now.isEmpty() ? View.GONE : View.VISIBLE);
+        List<Room.Line> asked = s.room.requests();
+        roomAsked.removeAllViews();
+        if (asked.isEmpty()) text(roomAsked, "Nothing yet. Guests can ask for a song or send a link.", 15, R.color.dim);
+        for (Room.Line r : asked) {
+            LinearLayout line = line(roomAsked, r.text, r.who + " asked");
+            button(line, "Play", true, v -> {
+                String url = s.room.takeRequest(r.id, true);
+                refresh();
+                try {
+                    if (url != null) startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                } catch (android.content.ActivityNotFoundException e) {
+                    roomProblem.setText("No app on this phone opens that link.");
+                }
+            });
+            cross(line, "Take " + r.text + " off the list", v -> s.room.takeRequest(r.id, false));
+        }
+        roomChat.removeAllViews();
+        for (Room.Line c : s.room.chat()) bubble(roomChat, c.who, c.text);
+        List<Room.Guest> guests = s.room.guests();
+        roomGuests.removeAllViews();
+        if (guests.isEmpty()) text(roomGuests, "Nobody yet.", 15, R.color.dim);
+        for (Room.Guest g : guests) cross(line(roomGuests, g.name, null), "Send " + g.name + " out", v -> s.room.remove(g.id));
+    }
+
+    private BitmapDrawable qr(String link) {
+        try {
+            BitMatrix m = new QRCodeWriter().encode(link, BarcodeFormat.QR_CODE, 0, 0); // 1 pixel per square, white edge included
+            Bitmap b = Bitmap.createBitmap(m.getWidth(), m.getHeight(), Bitmap.Config.ARGB_8888);
+            for (int y = 0; y < m.getHeight(); y++) {
+                for (int x = 0; x < m.getWidth(); x++) b.setPixel(x, y, m.get(x, y) ? 0xFF000000 : 0xFFFFFFFF);
+            }
+            BitmapDrawable d = new BitmapDrawable(getResources(), b);
+            d.setFilterBitmap(false); // sharp squares
+            return d;
+        } catch (WriterException e) {
+            return null; // the link is shown as text too
+        }
+    }
+
     // ---- small view helpers ----
 
     private int dp(int v) {
@@ -297,12 +505,29 @@ public final class MainActivity extends Activity {
         return l;
     }
 
-    private TextView text(LinearLayout to, String s, int sp) {
+    private GradientDrawable pill(int color) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(dp(30));
+        return d;
+    }
+
+    private TextView text(LinearLayout to, String s, int sp, int color) {
         TextView t = new TextView(this);
         t.setText(s);
         t.setTextSize(sp);
-        t.setPadding(0, dp(12), 0, dp(4));
+        t.setTextColor(getColor(color));
+        t.setPadding(0, dp(5), 0, dp(5));
         to.addView(t);
+        return t;
+    }
+
+    private TextView heading(LinearLayout to, String s, int sp, int color) {
+        TextView t = text(to, s, sp, R.color.ink);
+        t.setTextColor(color);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setPadding(0, dp(12), 0, dp(2));
+        if (Build.VERSION.SDK_INT >= 28) t.setAccessibilityHeading(true);
         return t;
     }
 
@@ -311,19 +536,113 @@ public final class MainActivity extends Activity {
         e.setHint(hint);
         e.setInputType(type);
         e.setSingleLine(true);
-        e.setMinHeight(dp(48));
+        e.setMinHeight(dp(50));
         e.setFilters(new InputFilter[] {new InputFilter.LengthFilter(max)});
-        to.addView(e);
+        e.setTextColor(getColor(R.color.ink));
+        e.setHintTextColor(getColor(R.color.dim));
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(getColor(R.color.field));
+        d.setCornerRadius(dp(14));
+        d.setStroke(dp(1), getColor(R.color.edge));
+        e.setBackground(d);
+        e.setPadding(dp(14), dp(8), dp(14), dp(8));
+        LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        at.setMargins(0, dp(5), 0, dp(5));
+        to.addView(e, at);
         return e;
     }
 
-    private Button button(LinearLayout to, String s, View.OnClickListener l) {
+    /** `main`: the one thing to do here, in gold. */
+    private Button button(LinearLayout to, String s, boolean main, View.OnClickListener l) {
         Button b = new Button(this);
         b.setText(s);
         b.setAllCaps(false);
+        b.setTextSize(16);
+        b.setTypeface(Typeface.DEFAULT_BOLD);
+        b.setTextColor(main ? getColor(R.color.on_gold) : 0xFFFFFFFF);
+        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x40808080), pill(getColor(main ? R.color.gold : R.color.button)), null));
+        b.setStateListAnimator(null);
+        b.setMinHeight(dp(48));
+        b.setMinimumHeight(dp(48));
+        b.setPadding(dp(20), 0, dp(20), 0);
         b.setOnClickListener(l);
-        to.addView(b);
+        boolean beside = to.getOrientation() == LinearLayout.HORIZONTAL;
+        LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(
+                beside ? ViewGroup.LayoutParams.WRAP_CONTENT : ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        at.setMargins(0, dp(5), 0, dp(5));
+        to.addView(b, at);
         return b;
+    }
+
+    /** A text (with a smaller one below) that leaves room for buttons on the right. */
+    private LinearLayout line(LinearLayout to, String s, String below) {
+        LinearLayout l = new LinearLayout(this), words = column();
+        l.setGravity(Gravity.CENTER_VERTICAL);
+        l.setMinimumHeight(dp(60));
+        text(words, s, 17, R.color.ink).setTypeface(Typeface.DEFAULT_BOLD);
+        if (below != null) text(words, below, 15, R.color.dim).setPadding(0, 0, 0, dp(5));
+        words.getChildAt(0).setPadding(0, dp(5), dp(8), 0);
+        l.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        to.addView(l);
+        View under = new View(this);
+        under.setBackgroundColor(getColor(R.color.line));
+        to.addView(under, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
+        return l;
+    }
+
+    private void cross(LinearLayout to, String what, View.OnClickListener l) {
+        TextView x = text(to, "×", 24, R.color.ink);
+        x.setContentDescription(what);
+        x.setGravity(Gravity.CENTER);
+        x.setMinWidth(dp(48));
+        x.setMinHeight(dp(48));
+        x.setPadding(0, 0, 0, 0);
+        x.setOnClickListener(v -> {
+            l.onClick(v);
+            refresh();
+        });
+    }
+
+    /** A line that opens something else. */
+    private View row(LinearLayout to, String s, String below, View.OnClickListener l) {
+        LinearLayout box = column();
+        to.addView(box);
+        LinearLayout line = line(box, s, below);
+        text(line, "›", 26, R.color.ink).setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        line.setOnClickListener(l);
+        return box;
+    }
+
+    /** A line that shows and hides what belongs to it. */
+    private LinearLayout section(LinearLayout to, String s, String below) {
+        LinearLayout box = column(), inside = column();
+        to.addView(box);
+        LinearLayout line = line(box, s, below);
+        TextView sign = text(line, "+", 26, R.color.ink);
+        sign.setContentDescription("Closed");
+        inside.setPadding(0, dp(8), 0, dp(16));
+        inside.setVisibility(View.GONE);
+        box.addView(inside);
+        line.setOnClickListener(v -> {
+            boolean open = inside.getVisibility() == View.GONE;
+            inside.setVisibility(open ? View.VISIBLE : View.GONE);
+            sign.setText(open ? "–" : "+");
+            sign.setContentDescription(open ? "Open" : "Closed");
+        });
+        return inside;
+    }
+
+    private void bubble(LinearLayout to, String who, String s) {
+        boolean own = who.equals("Host");
+        TextView t = text(to, own ? s : who + ": " + s, 16, own ? R.color.on_gold : R.color.ink);
+        GradientDrawable d = pill(getColor(own ? R.color.mint : R.color.field));
+        d.setCornerRadius(dp(18));
+        t.setBackground(d);
+        t.setPadding(dp(14), dp(8), dp(14), dp(8));
+        LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        at.setMargins(own ? dp(48) : 0, dp(4), own ? 0 : dp(48), dp(4));
+        at.gravity = own ? Gravity.END : Gravity.START;
+        t.setLayoutParams(at);
     }
 
     private void slider(LinearLayout to, String label, int max, int value, IntConsumer changed) {
@@ -331,7 +650,10 @@ public final class MainActivity extends Activity {
         s.setMax(max);
         s.setProgress(value);
         s.setContentDescription(label);
-        s.setMinimumHeight(dp(48));
+        ColorStateList gold = ColorStateList.valueOf(getColor(R.color.gold));
+        s.setProgressTintList(gold);
+        s.setThumbTintList(gold);
+        s.setProgressBackgroundTintList(ColorStateList.valueOf(getColor(R.color.mint)));
         s.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar b, int v, boolean user) {
@@ -344,6 +666,6 @@ public final class MainActivity extends Activity {
             @Override
             public void onStopTrackingTouch(SeekBar b) {}
         });
-        to.addView(s);
+        to.addView(s, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
     }
 }
