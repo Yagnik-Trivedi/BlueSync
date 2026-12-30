@@ -204,7 +204,7 @@ Laptop screen + audio to phones in sync over the laptop hotspot. Plan: Windows G
 
 - [ ] Receiver cap in Theater mode: 10? (not enforced now; more than 10 depends on the Wi-Fi)
 - [ ] App icon / branding
-- [ ] Open source (GPL/MIT) or closed? Affects Slint license choice (GPLv3 or Royalty-free with attribution) — both free.
+- [x] Open source, MIT (2026-12-30), Slint Royalty-free with attribution. Was: open source (GPL/MIT) or closed? Affects Slint license choice (GPLv3 or Royalty-free with attribution) — both free.
 - [ ] _your notes…_
 
 ## 11. Decision log

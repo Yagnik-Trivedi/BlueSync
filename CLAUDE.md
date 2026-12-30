@@ -37,5 +37,4 @@ scripts/     setup.ps1 and helpers
 
 ## Environment
 - Windows 11 laptop, Rust 1.100 stable MSVC toolchain, Visual Studio Build Tools v18 (C++ + Windows SDK). Verified by setup.ps1 on 2026-12-09.
-- Repo lives at `D:\projects\BlueSync`.
 - Testing needs real hardware (Bluetooth devices, phones); CI can only build and run unit tests.

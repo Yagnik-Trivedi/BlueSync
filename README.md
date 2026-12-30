@@ -89,3 +89,11 @@ This software is based in part on the work of the Independent JPEG Group (via jp
 The Android app uses [JSch](https://github.com/mwiede/jsch) (© JCraft, Inc., BSD 3-clause; contains JZlib, BSD, and jBCrypt, ISC) and [ZXing](https://github.com/zxing/zxing) (Apache-2.0).
 
 UI built with [Slint](https://slint.dev) (Royalty-free license, attribution shown in the app window).
+
+## Security
+
+BlueSync can share your screen and let another device control your PC, only after you allow it. Found a problem? See [SECURITY.md](SECURITY.md).
+
+## License
+
+[MIT](LICENSE). Slint and the libraries above keep their own licenses.
