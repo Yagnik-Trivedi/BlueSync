@@ -32,6 +32,7 @@ cargo fmt; cargo clippy -- -D warnings
 ```
 spikes/      Phase 0 feasibility programs, one small binary each
 crates/      engine, platform, net, receiver, ui (from Phase 1 on)
+android/     Android app (Java, Gradle)
 scripts/     setup.ps1 and helpers
 ```
 

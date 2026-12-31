@@ -1,5 +1,5 @@
 //! Remembered settings in `%APPDATA%\BlueSync`: `devices.tsv`, one line per device
-//! (`id<TAB>delay_ms<TAB>volume<TAB>on`), and `last.txt` (Theater mode 0/1, source id).
+//! (`id<TAB>delay_ms<TAB>volume<TAB>on`), and `last.txt` (Theater mode 0/1, source id, page).
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -67,15 +67,32 @@ pub fn save(store: &Store) -> std::io::Result<()> {
     write("devices.tsv", &format(store))
 }
 
-/// Mode (Theater?) and capture source of the last run.
-pub fn load_last() -> Option<(bool, String)> {
-    let text = std::fs::read_to_string(path("last.txt")).ok()?;
-    let (theater, source) = text.trim_end().split_once('\n')?;
-    Some((theater == "1", source.to_string()))
+/// Mode (Theater?), capture source and page of the last run.
+pub fn load_last() -> Option<(bool, String, i32)> {
+    parse_last(&std::fs::read_to_string(path("last.txt")).ok()?)
 }
 
-pub fn save_last(theater: bool, source_id: &str) -> std::io::Result<()> {
-    write("last.txt", &format!("{}\n{source_id}\n", theater as u8))
+fn parse_last(text: &str) -> Option<(bool, String, i32)> {
+    let mut l = text.lines();
+    let (theater, source) = (l.next()? == "1", l.next()?.to_string());
+    let page = l.next().and_then(|p| p.parse().ok()); // absent in files of older versions
+    Some((theater, source, page.unwrap_or(0)))
+}
+
+pub fn save_last(theater: bool, source_id: &str, page: i32) -> std::io::Result<()> {
+    write(
+        "last.txt",
+        &format!("{}\n{source_id}\n{page}\n", theater as u8),
+    )
+}
+
+/// No pulsing bars?
+pub fn load_calm() -> bool {
+    load_switch("calm.txt")
+}
+
+pub fn save_calm(on: bool) -> std::io::Result<()> {
+    save_switch("calm.txt", on)
 }
 
 /// Devices that may control this PC: `token<TAB>ip<TAB>name` per line. The tokens are as
@@ -98,11 +115,19 @@ pub fn save_paired(devices: &[Device]) -> std::io::Result<()> {
 
 /// Is control from anywhere switched on?
 pub fn load_access() -> bool {
-    std::fs::read_to_string(path("access.txt")).is_ok_and(|t| t.trim() == "1")
+    load_switch("access.txt")
 }
 
 pub fn save_access(on: bool) -> std::io::Result<()> {
-    write("access.txt", if on { "1" } else { "0" })
+    save_switch("access.txt", on)
+}
+
+fn load_switch(file: &str) -> bool {
+    std::fs::read_to_string(path(file)).is_ok_and(|t| t.trim() == "1")
+}
+
+fn save_switch(file: &str, on: bool) -> std::io::Result<()> {
+    write(file, if on { "1" } else { "0" })
 }
 
 fn write(file: &str, text: &str) -> std::io::Result<()> {
@@ -129,5 +154,12 @@ mod tests {
         );
         let text = format(&s) + "garbage line\n";
         assert_eq!(parse(&text), s);
+    }
+
+    #[test]
+    fn last_run_of_old_and_new_versions() {
+        assert_eq!(parse_last("1\nabc\n"), Some((true, "abc".into(), 0)));
+        assert_eq!(parse_last("0\n\n2\n"), Some((false, "".into(), 2)));
+        assert_eq!(parse_last(""), None);
     }
 }

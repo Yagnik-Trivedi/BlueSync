@@ -1,7 +1,7 @@
 # BlueSync — Plan
 
-Last updated: 2026-12-28
-Status: **Windows app code-complete (Phases 1–5), gates open.** On hardware so far: phones in the browser (T1) and restore on Stop (T2) passed on 2026-12-15; everything else, including all fixes of 2026-12-22, is untested. See TESTING.md. Also built on 2026-12-22, untested: new design, tray icon, installer, Android app. Also built, untested: Android as the source, start with Windows, all monitors, sound/clipboard/files in remote control; Linux listener and sender as source, never compiled on Linux. Not built: own driver (v2, needs the driver kit and paid signing), Linux window. Built, untested: screen share PC to PC with remote control, and the laptop's screen on phones. Also built, untested: control from anywhere over Tailscale, PC from phone and Android phone from PC. Built 2026-12-28, untested: online room over the internet; code simplified after an over-engineering audit.
+Last updated: 2026-12-31. The next design (Home, guides, motion) is planned in [DESIGN_PLAN.md](DESIGN_PLAN.md).
+Status: **Windows app code-complete (Phases 1–5), gates open.** On hardware so far: phones in the browser (T1) and restore on Stop (T2) passed on 2026-12-15; everything else, including all fixes of 2026-12-22, is untested. See TESTING.md. Also built on 2026-12-22, untested: new design, tray icon, installer, Android app. Also built, untested: Android as the source, start with Windows, all monitors, sound/clipboard/files in remote control; Linux listener and sender as source, never compiled on Linux. Not built: own driver (v2, needs the driver kit and paid signing), Linux window. Built, untested: screen share PC to PC with remote control, and the laptop's screen on phones. Also built, untested: control from anywhere over Tailscale, PC from phone and Android phone from PC. Built 2026-12-28, untested: online room over the internet; code simplified after an over-engineering audit. Built 2026-12-29, untested: new design in all apps, online rooms hosted by an Android phone. Open source under MIT since 2026-12-30; [0.1.0](https://github.com/Yagnik-Trivedi/BlueSync/releases/tag/v0.1.0) is out as an early test version. Built 2026-12-31, untested on devices, not in 0.1.0: Calm mode, a pulse while playing, the last tab is remembered.
 
 ---
 
@@ -91,11 +91,11 @@ With S1/S2, browsers think the audio device has almost no delay, so **video runs
 
 | Part | Choice | Notes |
 |---|---|---|
-| Engine, receivers | **Rust** (stable, MSVC toolchain) | One codebase for Windows/Linux/Android; no GC; tiny footprint |
+| Engine, PC receiver | **Rust** (stable, MSVC toolchain) | One codebase for Windows/Linux; no GC; tiny footprint |
 | Windows APIs | `windows` crate (Microsoft's official Rust bindings) | WASAPI, MMDevice, Bluetooth, QPC |
-| UI | **Slint** | Native, low RAM, Windows/Linux/Android. Free under the Royalty-free license **if we show attribution** (the `AboutSlint` widget in an About screen) |
+| UI | **Slint** | Native, low RAM. Windows app only. Free under the Royalty-free license **if we show attribution** (the `AboutSlint` widget in an About screen) |
 | Driver (v2 only) | C++ + Windows Driver Kit | |
-| Android (later) | Rust + Slint + AAudio via NDK | Android SDK already on this laptop |
+| Android app | **Java**, plain Android views, `AudioTrack` | Tiny (about 265 KB); see the decision log, 2026-12-22 |
 
 **Dependencies:** any crate or library is fine when it's the best tool for the job. Note each one in the decision log below (what and why) and check its licence fits.
 
@@ -258,3 +258,4 @@ Laptop screen + audio to phones in sync over the laptop hotspot. Plan: Windows G
 | 2026-12-29 | Online room can also be hosted by an Android phone: `Room.java` speaks the messages of `room.rs` and serves the same `room.html` (copied into the APK at build time). Sound only | User request. 32 kHz (256 kbit/s), 6 s delay and 10 guests, because the free tunnel and mobile uploads are less steady than a PC's |
 | 2026-12-29 | External service localhost.run for the phone's public address, its SSH host key fixed in `Tunnel.java` | cloudflared would add about 35 MB to the app. Free, no account; shared speed and changing addresses. If it is too slow in real use: a paid plan there, or cloudflared as a separate download |
 | 2026-12-29 | Android dependencies: `com.github.mwiede:jsch` 2.28.0 (BSD) and `com.google.zxing:core` 3.5.3 (Apache-2.0), shrunk with R8 | SSH and QR codes; never write our own crypto. The app grows from 43 KB to about 265 KB |
+| 2026-12-31 | The pulse while playing is a Slint `animate` that repeats, not `animation-tick()` | It follows Windows' "Animation effects" switch by itself and stops when the window is minimised or hidden. Costs about 3 % of one core while visible (release build, sample data); Calm mode switches it off |

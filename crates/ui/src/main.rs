@@ -28,6 +28,8 @@ struct State {
     source_id: String,
     /// Mode the device rows belong to: delays and ticks are remembered per mode.
     theater: bool,
+    /// Tab shown last (`page` in app.slint).
+    page: i32,
     /// Settings changed since the last save.
     dirty: bool,
     session: Option<Arc<Session>>,
@@ -55,14 +57,21 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let app = App::new()?;
     let devs = Rc::new(VecModel::<Dev>::default());
     app.set_devices(ModelRc::from(devs.clone()));
-    let (theater, source_id) = store::load_last().unwrap_or_default();
+    let (theater, source_id, page) = store::load_last().unwrap_or_default();
+    let page = if (0..=2).contains(&page) { page } else { 0 };
     app.set_theater(theater);
+    app.set_page(page);
+    app.set_calm(store::load_calm());
+    app.on_set_calm(|on| {
+        let _ = store::save_calm(on);
+    });
     app.set_version(env!("CARGO_PKG_VERSION").into());
     app.set_room_code(format!("{:06}", engine::room_code()).into());
     let st = Rc::new(RefCell::new(State {
         outputs: Vec::new(),
         source_id,
         theater,
+        page,
         dirty: false,
         session: None,
         map: Vec::new(),
@@ -276,7 +285,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
     let s = &mut *st.borrow_mut();
     note_source(&app, s);
-    save(s);
+    save(&app, s);
     if let Some(sess) = s.session.take() {
         sess.request_stop();
         drop(sess); // restores the default device and mute...
@@ -394,10 +403,14 @@ fn key(theater: bool, id: &str) -> String {
     }
 }
 
-fn save(s: &mut State) {
+fn save(app: &App, s: &mut State) {
+    if s.page != app.get_page() {
+        s.page = app.get_page();
+        s.dirty = true;
+    }
     if std::mem::take(&mut s.dirty) {
         let _ = store::save(&s.store);
-        let _ = store::save_last(s.theater, &s.source_id);
+        let _ = store::save_last(s.theater, &s.source_id, s.page);
     }
 }
 
@@ -588,7 +601,7 @@ fn tick(
     ticks: u32,
     from_room: Vec<(String, String)>,
 ) {
-    save(s);
+    save(app, s);
     count_chosen(app, devs);
     let result = s.aligned.as_ref().and_then(|rx| match rx.try_recv() {
         Ok(r) => Some(r),

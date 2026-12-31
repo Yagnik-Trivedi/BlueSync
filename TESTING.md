@@ -63,6 +63,8 @@ Only one receiver page per phone, and never open the receiver page on the laptop
 | T56 | New design | PC, 1 phone | Open every tab and section, light and dark, small window, large text on the phone | Everything readable, nothing cut off |
 | T37 | Without Tailscale | PC only | Tick the box with Tailscale off, then connect it | Says it is not connected, then continues by itself |
 | T20 | Laptop changes Wi-Fi | 2 networks, 1 phone | During T18, move laptop and phone to the other network, scan the new QR code | QR code changes within about 6 s and the phone plays again |
+| T57 | Motion | 1 BT device | Play for a minute; tick "Calm mode" under Settings, then untick it. Stop, switch off "Animation effects" in Windows (Settings, Accessibility, Visual effects), click the BlueSync window, Start | The bars pulse softly, all together, with no new cracks in the sound; Calm mode stops it at once; with the Windows switch off nothing moves |
+| T58 | Remembered tab | PC only | Open another tab, quit from the tray icon, start again; also with Calm mode ticked | Same tab, Calm mode still ticked, nothing starts by itself |
 
 Report for each: pass/fail, what you heard, and the status text shown in the app and on the phone.
 
@@ -88,3 +90,6 @@ Report for each: pass/fail, what you heard, and the status text shown in the app
   the screens were looked at as pictures with sample data. No unit tests, and no phone has run
   this app version or hosted a room. Do T1, T2, the Android app tests and T56 first, then T51: it decides whether the free
   tunnel is good enough. T51-T55 need 2 phones (one Android 10+), 2 guests for T52 and T53, and a PC for T54.
+- 2026-12-31: pulse, Calm mode, tab fade and the remembered tab added. Build, lint and all unit tests pass (25).
+  In a preview with sample data, without sound: the pulse takes about 3 % of one core, and no more than a stopped app when
+  minimised, hidden, in Calm mode or with reduced motion. Not run on devices: do T57 and T58.

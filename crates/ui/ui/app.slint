@@ -34,6 +34,15 @@ global Theme {
     out property <color> bad: dark ? #ff8f87 : #b3261e;
 }
 
+// How long things move. `animate` follows Windows' "Animation effects" switch by itself.
+global Motion {
+    out property <duration> hover: 100ms;
+    out property <duration> press: 80ms;
+    out property <duration> page: 160ms;
+    // Half a beat: the pulse goes up and down again.
+    out property <duration> beat: 1200ms;
+}
+
 component Label inherits Text {
     color: Theme.text;
     font-size: 15px;
@@ -122,6 +131,9 @@ component Btn inherits Rectangle {
     border-width: look == Look.line || (look == Look.pine && Theme.dark) ? 1px : 0px;
     border-color: Theme.line;
     background: !enabled ? ground : touch.pressed ? ground.mix(ink, 0.8) : touch.has-hover ? ground.mix(ink, 0.9) : ground;
+    animate background { duration: Motion.hover; easing: ease-out; }
+    transform-scale: touch.pressed ? 0.97 : 1;
+    animate transform-scale { duration: Motion.press; easing: ease-out; }
     opacity: enabled ? 1 : 0.5;
     accessible-role: button;
     accessible-label: label;
@@ -245,7 +257,8 @@ component Tab inherits Rectangle {
     height: 42px;
     horizontal-stretch: 0;
     border-radius: 21px;
-    background: current ? Theme.mint : touch.has-hover && enabled ? #ffffff1a : transparent;
+    background: current ? Theme.mint : touch.has-hover && enabled ? #ffffff1a : #ffffff00;
+    animate background { duration: Motion.hover; easing: ease-out; }
     opacity: enabled ? 1 : 0.5;
     accessible-role: tab;
     accessible-label: text + (dot ? ", in use" : "");
@@ -299,6 +312,8 @@ component Tab inherits Rectangle {
 // One bar of the logo: the volume of one device.
 component Fader inherits Rectangle {
     in property <Dev> dev;
+    // 0 to 1, the same on every device.
+    in property <float> beat;
     callback set(float);
 
     property <length> play: root.height - root.width;
@@ -324,7 +339,7 @@ component Fader inherits Rectangle {
         y: parent.height - self.height;
         height: root.width + play * dev.volume;
         border-radius: 50px;
-        background: dev.state == 3 ? Theme.leaf : #7fb5a4;
+        background: dev.state == 3 ? Theme.leaf.mix(white, 1 - 0.2 * beat) : #7fb5a4;
     }
     Text {
         y: parent.height - 50px - self.height / 2;
@@ -371,7 +386,8 @@ component Step inherits Rectangle {
     width: 42px;
     height: 42px;
     border-radius: 21px;
-    background: touch.has-hover ? #ffffff1a : transparent;
+    background: touch.has-hover ? #ffffff1a : #ffffff00;
+    animate background { duration: Motion.hover; easing: ease-out; }
     accessible-role: button;
     accessible-label: label;
     accessible-action-default => { step(); }
@@ -412,6 +428,7 @@ component Device inherits VerticalLayout {
     in property <bool> theater;
     in property <bool> running;
     in property <length> bar-height;
+    in property <float> beat;
     callback toggled(bool);
     callback delay-changed(float);
     callback volume-changed(float);
@@ -430,6 +447,7 @@ component Device inherits VerticalLayout {
         Fader {
             height: bar-height;
             dev: root.dev;
+            beat: root.beat;
             set(v) => { volume-changed(v); }
         }
     }
@@ -1162,13 +1180,37 @@ export component App inherits Window {
     callback cast-next-monitor();
     in-out property <bool> autostart;
     callback set-autostart(bool);
+    // No pulse.
+    in-out property <bool> calm;
+    callback set-calm(bool);
+
+    // Not a level meter: it only says that all devices play the same moment.
+    property <bool> pulsing: running && !calm;
+    property <float> beat: pulsing ? 1 : 0;
+    animate beat {
+        duration: Motion.beat;
+        easing: ease-in-out;
+        direction: alternate;
+        iteration-count: pulsing ? -1 : 1;
+    }
 
     property <length> bar-height: theater ? 150px : clamp(root.height - 470px, 130px, 280px);
     // 0 sound (earphones or theater), 1 online room, 2 share screen
     in-out property <int> page;
 
-    function pick-mode(t: bool) {
-        page = 0;
+    property <float> shown: 1;
+    property <bool> fading: true;
+    animate shown { enabled: fading; duration: Motion.page; easing: ease-out; }
+
+    function show-page(p: int, t: bool) {
+        if (page == p && theater == t) {
+            return;
+        }
+        fading = false;
+        shown = 0;
+        fading = true;
+        shown = 1;
+        page = p;
         if (theater != t) {
             theater = t;
             mode-changed();
@@ -1192,6 +1234,11 @@ export component App inherits Window {
                     text: "Start with Windows";
                     checked <=> autostart;
                     toggled => { set-autostart(self.checked); }
+                }
+                Check {
+                    text: "Calm mode: the bars don't pulse while playing";
+                    checked <=> calm;
+                    toggled => { set-calm(self.checked); }
                 }
                 Line { }
                 Heading { text: "BlueSync " + version; }
@@ -1234,10 +1281,10 @@ export component App inherits Window {
                 HorizontalLayout {
                     padding: 4px;
                     spacing: 2px;
-                    Tab { text: "Earphones"; current: page == 0 && !theater; enabled: !running || !theater; dot: running && !theater; clicked => { pick-mode(false); } }
-                    Tab { text: "Theater"; current: page == 0 && theater; enabled: !running || theater; dot: running && theater; clicked => { pick-mode(true); } }
-                    Tab { text: "Online room"; current: page == 1; dot: RoomUi.open; clicked => { page = 1; } }
-                    Tab { text: "Share screen"; current: page == 2; dot: ShareUi.sharing || ShareUi.viewing || ShareUi.access; clicked => { page = 2; } }
+                    Tab { text: "Earphones"; current: page == 0 && !theater; enabled: !running || !theater; dot: running && !theater; clicked => { show-page(0, false); } }
+                    Tab { text: "Theater"; current: page == 0 && theater; enabled: !running || theater; dot: running && theater; clicked => { show-page(0, true); } }
+                    Tab { text: "Online room"; current: page == 1; dot: RoomUi.open; clicked => { show-page(1, theater); } }
+                    Tab { text: "Share screen"; current: page == 2; dot: ShareUi.sharing || ShareUi.viewing || ShareUi.access; clicked => { show-page(2, theater); } }
                 }
             }
             Rectangle { horizontal-stretch: 1; }
@@ -1247,10 +1294,11 @@ export component App inherits Window {
             }
         }
 
-        if page == 2: SharePage { vertical-stretch: 1; }
-        if page == 1: RoomPage { vertical-stretch: 1; }
+        if page == 2: SharePage { vertical-stretch: 1; opacity: shown; }
+        if page == 1: RoomPage { vertical-stretch: 1; opacity: shown; }
         if page == 0: HorizontalLayout {
             vertical-stretch: 1;
+            opacity: shown;
             padding-left: 28px;
             padding-right: 28px;
             padding-bottom: 18px;
@@ -1298,6 +1346,7 @@ export component App inherits Window {
                                 theater: root.theater;
                                 running: root.running;
                                 bar-height: root.bar-height;
+                                beat: root.beat;
                                 toggled(on) => { root.toggle(i, on); }
                                 delay-changed(v) => { root.set-delay(i, v); }
                                 volume-changed(v) => { root.set-volume(i, v); }
