@@ -1,6 +1,6 @@
 # BlueSync: design plan
 
-Written 2026-12-31 at version 0.1.0 (commit `4b4a395`). **Nothing here is built yet.** The prompts for Claude Design are in [DESIGN_PROMPT.md](DESIGN_PROMPT.md). [PLAN.md](PLAN.md) stays the source of truth for the app itself.
+Written 2026-12-31 at version 0.1.0 (commit `4b4a395`). **Nothing here is built yet.** The prompt for Claude Design is in [DESIGN_PROMPT.md](DESIGN_PROMPT.md). [PLAN.md](PLAN.md) stays the source of truth for the app itself.
 
 ## Start the next session with this
 
@@ -9,7 +9,7 @@ Read CLAUDE.md, DESIGN_PLAN.md and DESIGN_PROMPT.md. I made the design in Claude
 Check the design against section 4, tell me what cannot be built as drawn, then build DESIGN_PLAN.md step by step, starting with step 1. Do not run hardware tests or open a room.
 ```
 
-If there is no design yet, paste Prompt 1 from DESIGN_PROMPT.md into Claude Design first.
+If there is no design yet, paste the prompt from DESIGN_PROMPT.md into Claude Design first.
 
 ## 1. Goal
 
@@ -58,10 +58,10 @@ Most features have never run on real devices. [TESTING.md](TESTING.md) says whic
 
 Each step can be committed on its own. Checks are build, `cargo fmt`, `cargo clippy --workspace --all-targets -- -D warnings`, `node --check` for page scripts, Android build and lint, and pictures of the screens. Sound, phones and rooms wait for real devices.
 
-1. **Design.** Prompts 1 to 5 in Claude Design. Check: every state in the prompts has an artboard, and labels match the app.
+1. **Design.** Paste the prompt into Claude Design; it picks the best direction itself. Check: every state in the prompt has an artboard, and labels match the app.
 2. **Motion base in the Windows app.** Durations and easings in one place in `app.slint`; hover, press and tab change; "Calm mode" in Settings, saved like the other settings. Check: with Windows animations off, nothing moves.
 3. **Home.** New tab, live strip from values the app already has (`running`, `devices`, `phones`, `RoomUi`, `ShareUi`), four choices, join field, guides, why, problems, footer. Its buttons only change the tab; they never start sound or sharing. Remember the last tab. Check: pictures at 1120 x 640 and 980 x 560, light and dark; keyboard only.
-4. **The other tabs.** New layout, "How it works", falling into step, joining and leaving. Check: pictures of every state in Prompt 2; processor use while the window plays and is hidden, compared with today.
+4. **The other tabs.** New layout, "How it works", falling into step, joining and leaving. Check: pictures of every state in the prompt; processor use while the window plays and is hidden, compared with today.
 5. **Web pages.** `shared.css`, `receiver.html`, `room.html`; bring `remote.html` into the same style; `prefers-reduced-motion`. Check: pictures at 360, 390 and 1280 px, and 200 % text.
 6. **Android.** Same look, guides, native animations that follow the system setting. Check: build, lint, light and dark, large text, size of the APK before and after.
 7. **README and other texts.** See section 6. Check: every claim compared with the code or TESTING.md, all links open.
@@ -71,13 +71,13 @@ Each step can be committed on its own. Checks are build, `cargo fmt`, `cargo cli
 
 | File | What to change |
 |---|---|
-| `README.md` | No download link: add the [0.1.0 release](https://github.com/Yagnik-Trivedi/BlueSync/releases/tag/v0.1.0) at the top. It starts with commands for developers and has no pictures. Split the very long "Use" list into quick start, limits and privacy, as in Prompt 4 |
+| `README.md` | No download link: add the [0.1.0 release](https://github.com/Yagnik-Trivedi/BlueSync/releases/tag/v0.1.0) at the top. It starts with commands for developers and has no pictures. Split the very long "Use" list into quick start, limits and privacy, as in the prompt |
 | `PLAN.md` | "Last updated" and status are from 2026-12-28 and miss the new design, rooms hosted by a phone, the MIT licence and the release. The tech table says the Android app uses Rust and Slint; it is written in Java. Link to this file |
 | `CLAUDE.md` | The layout list has no `android/` |
 | `TESTING.md` | Add tests for Home, guides, motion, reduce motion and Calm mode, and an entry in the results |
 | `scripts/package.ps1` | Mention Home in the quick start text |
 
-One source for the texts: the guides in Prompt 1. README, Home, Android and the quick start use the same steps and the same numbers:
+One source for the texts: the guides in the prompt. README, Home, Android and the quick start use the same steps and the same numbers:
 
 | Fact | Value |
 |---|---|
@@ -97,4 +97,4 @@ Read directly on 2026-12-31:
 - [Slint animations](https://docs.slint.dev/latest/docs/slint/guide/language/coding/animation/) (this page describes a newer version; section 4 was checked against the code of 1.19.1)
 - [WCAG 2.2: Pause, Stop, Hide](https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html)
 
-Seen only as search results: [Sonos redesign](https://newsroom.sonos.com/256429-sonos-unveils-completely-reimagined-sonos-app-bringing-services-content-and-system-controls-to-one-customizable-home-screen), [Digital Trends on Sonos](https://www.digitaltrends.com/?p=5990967), [Snapcast](https://github.com/snapcast/snapcast), [SoundSeeder](https://alternativeto.net/software/soundseeder), [awesome-readme](https://github.com/matiassingers/awesome-readme). The durations in the prompt are our own choice, not taken from a source.
+Seen only as search results: [Sonos redesign](https://newsroom.sonos.com/256429-sonos-unveils-completely-reimagined-sonos-app-bringing-services-content-and-system-controls-to-one-customizable-home-screen), [Digital Trends on Sonos](https://www.digitaltrends.com/?p=5990967), [Snapcast](https://github.com/snapcast/snapcast), [SoundSeeder](https://alternativeto.net/software/soundseeder), [awesome-readme](https://github.com/matiassingers/awesome-readme). Claude Design chooses the durations, except the 1.2 s of the main animation, which is our own choice.
