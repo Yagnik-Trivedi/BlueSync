@@ -4,7 +4,7 @@
 
 Play one computer's sound in sync on several Bluetooth devices, phones and PCs.
 
-**Download the early test version 0.1.0:** [Windows and Android](https://github.com/Yagnik-Trivedi/BlueSync/releases/tag/v0.1.0)
+**Download the early test version 0.2.0:** [Windows and Android](https://github.com/Yagnik-Trivedi/BlueSync/releases/tag/v0.2.0)
 (`BlueSync-win64.zip` for Windows 10 version 2004 or newer, `BlueSync.apk` for Android)
 
 > **Early test version.** Playing on phones in a browser has worked on real devices. Most other features are built but not yet tried on real hardware, and some, like the online room, have never been used. [TESTING.md](TESTING.md) says what was tested.
@@ -25,7 +25,7 @@ Play one computer's sound in sync on several Bluetooth devices, phones and PCs.
 <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/share-dark.png"><img src="docs/share-light.png" alt="Address and one-time code of this PC"></picture><br><sub>Share screen: the owner decides first.</sub></td></tr>
 </table>
 
-*Drawn with sample names, from the newest code. Version 0.1.0 still has the earlier look.*
+*Drawn with sample names.*
 
 ![Your PC plays anything. The sound goes to earphones by Bluetooth, to phones and PCs on the same Wi-Fi, and to friends with a link](docs/how-it-works.svg)
 
@@ -35,7 +35,7 @@ It works with almost any app that plays sound: films, YouTube, music, games, cal
 
 **Windows:** extract the zip and run `Install.cmd` (no admin rights needed), or just run `bluesync.exe`. The app is not signed, so Windows may warn about an unknown publisher: More info > Run anyway. When the firewall asks, allow private and public networks.
 
-From the version after 0.1.0, the first start opens **Home**: what is playing now, the four things BlueSync can do, and a short guide with pictures for each.
+The first start opens **Home**: what is playing now, the four things BlueSync can do, and a short guide with pictures for each.
 
 **Earphones**
 1. Connect your Bluetooth devices in Windows and press "Use it" below each one you want.

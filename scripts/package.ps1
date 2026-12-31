@@ -77,9 +77,12 @@ Allow only people you know.
 
 FROM ANYWHERE (another network, mobile data)
 Install Tailscale (https://tailscale.com/download, free for personal use) on the PC
-and the phone, same account. In BlueSync: "Share screen", tick "Let my paired phones
-use this PC", scan the QR code, and allow the phone once on the PC.
-To use an Android phone from the PC: enter the PC's address in the Android app.
+and the phone, same account. In BlueSync: "Share screen", switch on "Let my paired
+phones use this PC", scan the QR code, and allow the phone once on the PC.
+To use an Android phone from the PC: in the Android app open "My PC from anywhere",
+enter the PC's address and press "Let the PC control this phone".
+Shared folder: on "Share screen" press "Share a folder". Paired phones and PCs can open,
+save and add files there, but not change or delete any.
 
 ONLINE ROOM (anyone, anywhere, with only a browser)
 Go to "Online room" and press "Open a room". The first time, press "Install cloudflared"

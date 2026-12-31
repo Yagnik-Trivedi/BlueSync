@@ -65,7 +65,7 @@ Each step can be committed on its own. Checks are build, `cargo fmt`, `cargo cli
 5. **Web pages.** `shared.css`, `receiver.html`, `room.html`; bring `remote.html` into the same style; `prefers-reduced-motion`. Check: pictures at 360, 390 and 1280 px, and 200 % text.
 6. **Android.** Same look, guides, native animations that follow the system setting. Check: build, lint, light and dark, large text, size of the APK before and after.
 7. **README and other texts.** *(Done 2026-12-31. The banner animates itself as an SVG, so there is no GIF. `docs/social.png` has to be set by hand in the repository's settings on GitHub.)* See section 6. Check: every claim compared with the code or TESTING.md, all links open.
-8. **Version 0.2.0.** Version numbers in `crates/ui/Cargo.toml` and `android/app/build.gradle` (`versionCode` 2 as well), build the zip, new tests in TESTING.md. Publish only when asked.
+8. **Version 0.2.0.** *(Prepared 2026-12-31.)* Version numbers in `crates/ui/Cargo.toml` and `android/app/build.gradle` (`versionCode` 2 as well), build the zip, new tests in TESTING.md. Publish only when asked.
 
 ## 6. Texts that are out of date
 
