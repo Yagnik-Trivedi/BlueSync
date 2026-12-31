@@ -1,6 +1,6 @@
 # BlueSync: design plan
 
-Written 2026-12-31 at version 0.1.0 (commit `4b4a395`). **Built so far (2026-12-31):** steps 2 to 7. Only the design's stylesheet, guide pictures and board "5 Motion" could be read, so the layouts of the other boards still have to be compared with the design. The Android app has not been seen on a screen. The prompt for Claude Design is in [DESIGN_PROMPT.md](DESIGN_PROMPT.md). [PLAN.md](PLAN.md) stays the source of truth for the app itself.
+Written 2026-12-31 at version 0.1.0 (commit `4b4a395`). **Built so far (2026-12-31):** steps 2 to 7. All ten boards were read later that day and the Windows app, web pages, Android app and GitHub pictures rebuilt to match; what differs on purpose is in PLAN.md's decision log. The Android app has not been seen on a screen. The prompt for Claude Design is in [DESIGN_PROMPT.md](DESIGN_PROMPT.md). [PLAN.md](PLAN.md) stays the source of truth for the app itself.
 
 ## Start the next session with this
 

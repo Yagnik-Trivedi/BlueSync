@@ -15,6 +15,7 @@ const CHAT_LINES: usize = 50;
 const TOAST_TICKS: u32 = 20; // of the 500 ms timer: 10 s
 const HOME_PAGE: i32 = 3; // `page` in app.slint
 const PROJECT_URL: &str = "https://github.com/Yagnik-Trivedi/BlueSync";
+const BLUETOOTH_SETTINGS: &str = "ms-settings:bluetooth";
 const VB_CABLE_URL: &str = "https://vb-audio.com/Cable/";
 
 mod room;
@@ -153,6 +154,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     share::resume(&share);
     let rooms = room::new(&app);
     app.on_open_link(|path| platform::open_url(&format!("{PROJECT_URL}{path}")));
+    app.on_open_bluetooth(|| platform::open_url(BLUETOOTH_SETTINGS));
     app.on_get_cable(|| platform::open_url(VB_CABLE_URL));
     {
         let w = app.as_weak();
@@ -366,8 +368,15 @@ fn cast_text(phones: u32) -> String {
 /// Counts the ticked devices for the headline; the capture source does not play.
 fn count_chosen(app: &App, devs: &VecModel<Dev>) {
     let source = app.get_source_index() as usize;
-    let chosen = (devs.iter().enumerate()).filter(|(i, d)| d.on && *i != source);
-    app.set_chosen(chosen.count() as i32);
+    let chosen: Vec<Dev> = (devs.iter().enumerate())
+        .filter(|(i, d)| d.on && *i != source)
+        .map(|(_, d)| d)
+        .collect();
+    app.set_chosen(chosen.len() as i32);
+    let names: Vec<&str> = chosen.iter().map(|d| d.name.as_str()).collect();
+    app.set_chosen_names(names.join(", ").into());
+    let lost = chosen.iter().find(|d| d.state == 1);
+    app.set_lost(lost.map(|d| d.name.clone()).unwrap_or_default());
 }
 
 /// Adds messages to the list in the window, keeping the last few.
@@ -662,8 +671,9 @@ fn tick(
     if !notes.is_empty() {
         add_chat(app, &notes);
     }
+    let page = if from_room.is_empty() { 0 } else { room::PAGE };
     notes.extend(from_room);
-    show_notes(s, notes);
+    show_notes(app, s, notes, page);
     let Some(sess) = &s.session else {
         if ticks.is_multiple_of(4) {
             refresh(app, devs, s);
@@ -674,6 +684,7 @@ fn tick(
         bar.set_text(cast_text(sess.cast_viewers()).into());
     }
     let status = sess.status();
+    let mut tip = String::new();
     for (i, j) in s.map.iter().enumerate() {
         let Some(o) = j.and_then(|j| status.get(j)) else {
             continue;
@@ -684,36 +695,44 @@ fn tick(
             OutState::Playing => 3,
         };
         let mut text = match o.state {
-            OutState::Waiting => "Not connected, waiting…".to_string(),
-            OutState::Buffering => "Buffering…".to_string(),
-            OutState::Playing => format!("Playing ({:.0} ms)", o.latency_ms),
+            OutState::Waiting => "Not connected".to_string(),
+            OutState::Buffering => "Starting".to_string(),
+            OutState::Playing => "Playing".to_string(),
         };
         if o.underruns > 0 {
             text += &format!(", {} dropouts", o.underruns);
         }
         if o.hands_free {
-            text += ". Hands-free mode: low quality, turn off its mic/\"Hands-Free\" in Windows";
+            text += ", low quality";
+        }
+        if o.hands_free
+            && let Some(d) = devs.row_data(i)
+        {
+            tip = format!(
+                "{} is in hands-free mode, which sounds bad. Turn off its mic or \"Hands-Free\" in Windows.",
+                d.name
+            );
         }
         update(devs, i as i32, |d| {
             d.status = text.into();
             d.state = state;
         });
     }
+    app.set_tip(tip.into());
     let names: Vec<String> = sess.receivers().into_iter().map(|r| r.name).collect();
     let mut rx = if names.is_empty() {
-        "No phones connected yet. If the page doesn't open: put the phone on the same Wi-Fi as the laptop, and allow BlueSync in Windows Firewall (private and public networks). Guest, hotel and office Wi-Fi often block devices from reaching each other: use another Wi-Fi or a hotspot there.".to_string()
+        "The page does not open? Use the same Wi-Fi, and allow BlueSync in Windows Firewall (private and public networks). Guest, hotel and office Wi-Fi often block it: use a hotspot there.".to_string()
     } else {
-        "Phones keep their own volume.".into()
+        String::new()
     };
     let names: Vec<SharedString> = names.iter().map(SharedString::from).collect();
     if !app.get_phones().iter().eq(names.iter().cloned()) {
         app.set_phones(updated(app.get_phones(), names));
     }
-    if let Some(d) = sess.network_delay_ms() {
-        rx += &format!("\nAudio delay: {d} ms");
-        if f64::from(d) > NET_DELAY_MS {
-            rx += " (raised for a slow phone; videos will look out of lip-sync by this much)";
-        }
+    if let Some(d) = sess.network_delay_ms()
+        && f64::from(d) > NET_DELAY_MS
+    {
+        rx += &format!("A slow phone needs more time: video now runs {d} ms ahead of the sound.");
     }
     app.set_receivers(rx.into());
     // Keep the QR code valid when the laptop moves to another Wi-Fi.
@@ -757,8 +776,8 @@ fn show_url(app: &App, url: &str) {
     app.set_url(url.into());
 }
 
-/// Shows messages from receivers on top of other windows for a while.
-fn show_notes(s: &mut State, notes: Vec<(String, String)>) {
+/// Shows messages from receivers on top of other windows for a while. "Reply" opens `page`.
+fn show_notes(app: &App, s: &mut State, notes: Vec<(String, String)>, page: i32) {
     if notes.is_empty() {
         s.toast_ticks = s.toast_ticks.saturating_sub(1);
         if s.toast_ticks == 0
@@ -776,6 +795,15 @@ fn show_notes(s: &mut State, notes: Vec<(String, String)>) {
     lines.extend(notes.iter().map(|(name, text)| format!("{name}: {text}")));
     let from = lines.len().saturating_sub(TOAST_LINES);
     t.set_text(lines[from..].join("\n").into());
+    let (w, main) = (t.as_weak(), app.as_weak());
+    t.on_reply(move || {
+        if let (Some(t), Some(app)) = (w.upgrade(), main.upgrade()) {
+            t.invoke_dismiss();
+            app.set_page(page);
+            app.window().set_minimized(false);
+            let _ = app.show();
+        }
+    });
     let w = t.as_weak();
     t.on_dismiss(move || {
         if let Some(t) = w.upgrade() {

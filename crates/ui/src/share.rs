@@ -492,6 +492,15 @@ fn start_view(share: &Shared, addr: &str, code: &str, control: bool) -> Result<(
     let window = ViewerWindow::new().map_err(|e| e.to_string())?;
     window.set_name(format!("Screen of {addr}").into());
     connect_input(share, &window);
+    let s = share.clone();
+    window.on_leave(move || stop_view(&s));
+    let w = window.as_weak();
+    window.on_toggle_full_screen(move || {
+        if let Some(w) = w.upgrade() {
+            let w = w.window();
+            w.set_fullscreen(!w.is_fullscreen());
+        }
+    });
     let s = &mut *share.borrow_mut();
     if let Some(w) = s.win.upgrade() {
         let w = w.global::<ShareUi>();

@@ -13,7 +13,7 @@ use crate::{App, Asked, ChatLine, RoomUi, ShareBar, qr_image, share, updated};
 
 const CLOUDFLARED_URL: &str = "https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/";
 
-const ROOM_PAGE: i32 = 1; // `page` in app.slint
+pub const PAGE: i32 = 1; // `page` in app.slint
 
 type Shared = Rc<RefCell<Rooms>>;
 
@@ -146,7 +146,12 @@ impl Rooms {
                 self.seen = 0;
                 self.note("");
             }
-            Err(e) => self.note(&format!("Could not open a room: {e}")),
+            Err(e) => {
+                if let Some(w) = self.win.upgrade() {
+                    let e = format!("The room could not open: {e}");
+                    w.global::<RoomUi>().set_problem(e.into());
+                }
+            }
         }
     }
 
@@ -158,6 +163,8 @@ impl Rooms {
         if let Some(w) = self.win.upgrade() {
             let w = w.global::<RoomUi>();
             w.set_open(false);
+            w.set_link(SharedString::new());
+            w.set_problem(SharedString::new());
         }
         self.note("");
     }
@@ -215,8 +222,7 @@ impl Rooms {
             return Vec::new();
         };
         let (view, unread) = (room.view(), room.take_unread());
-        let looking =
-            (self.win.upgrade()).is_some_and(|w| w.get_page() == ROOM_PAGE && !w.get_away());
+        let looking = (self.win.upgrade()).is_some_and(|w| w.get_page() == PAGE && !w.get_away());
         // "New" goes away with the look, not under the eyes.
         let looked = self.looking && !looking;
         self.looking = looking;

@@ -5,6 +5,7 @@
     <color name="edge">#74978B</color>
     <color name="ink">#EEF5F2</color>
     <color name="dim">#A9C0B8</color>
+    <color name="bad">#FF9D8A</color>
     <color name="line">#35524A</color>
     <color name="soft">#24413A</color>
 </resources>

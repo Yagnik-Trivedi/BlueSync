@@ -3,41 +3,53 @@
 <meta name="theme-color" content="#0c4a3e"><meta name="referrer" content="no-referrer"><title>BlueSync room</title>
 <style>
 /*shared.css*/
-#asks{list-style:none;padding:0}#asks li{display:flex;flex-direction:row-reverse;justify-content:space-between;gap:.75rem;padding:.6rem 0;
-border-bottom:1px solid var(--line);font-weight:600;overflow-wrap:anywhere}#asks b{flex:none;max-width:40%;color:var(--dim);font-weight:400}
-#log{display:flex;flex-direction:column;align-items:flex-start;gap:.5rem;min-height:8rem;max-height:45vh;overflow-y:auto}
-#log p{max-width:85%;padding:.55rem .9rem;border-radius:12px;border:1px solid var(--line);background:var(--card);overflow-wrap:anywhere}
-#log .me{align-self:flex-end;background:var(--soft)}#log .me b{display:none}
+#asks li,#people li{display:flex;align-items:center;gap:.75rem;min-height:3.25rem;padding:.4rem 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}#asks li{display:block;font-weight:700}#asks b{display:block;color:var(--dim);font-size:.9rem;font-weight:400}
+#people li::before{content:"";width:10px;height:24px;border-radius:4px 4px 0 0;background:var(--leaf)}
+#log{display:flex;flex-direction:column;align-items:flex-start;gap:.5rem;max-height:45vh;overflow-y:auto}
+#log p{max-width:85%;padding:.5rem .8rem;border-radius:12px;border:1px solid var(--line);background:var(--card);overflow-wrap:anywhere}#log b{display:block;color:var(--dim);font-size:.85rem}
+#log .me{align-self:flex-end;background:var(--soft)}.none{color:var(--dim)}
+#now{font-size:1.35rem;line-height:1.2;font-weight:700;overflow-wrap:anywhere}.stage>div>.dim{margin-top:.6rem}
+.seg{display:flex;flex-wrap:wrap;padding:0 max(.75rem,calc(50% - 17.5rem));border-bottom:1px solid var(--line)}.seg button{flex:1 1 auto;padding:.5rem;border:0;border-bottom:4px solid transparent;border-radius:0;color:var(--dim)}.seg [aria-pressed=true]{color:var(--ink);border-color:var(--ok)}
+.gone{height:18rem;display:flex;align-items:flex-end;justify-content:center;gap:12px;padding-bottom:0}.gone i{width:34px;height:60px;border:2px dashed var(--edge);border-bottom:0;border-radius:12px 12px 0 0}.gone i:nth-child(2n){height:114px}.gone i:nth-child(3){height:160px}
+@media(max-width:59.99rem){#live:not([data-tab=songs]) #songs,#live:not([data-tab=chat]) #chat,#live:not([data-tab=people]) #folk{display:none}#folk h2,#chat h2{display:none}}
+@media(min-width:60rem){.seg{display:none}#live{grid-template-rows:auto 1fr}aside{grid-area:1/2/3/3;border-left:1px solid var(--line)}aside .rest{padding-inline:1.5rem}
+.knobs,#songs{grid-template-columns:1fr 1fr;gap:.9rem 3rem}#songs{border-top:1px solid var(--line)}#live .slim .bar{width:112px;height:15rem}#now{font-size:2rem}}
 </style></head><body>
-<header>
-<div class="top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h2v6H3zM7 6h2v12H7zM11 3h2v18h-2zM15 6h2v12h-2zM19 9h2v6h-2z"/></svg><b id="title">Online room</b><button id="quit" hidden>Leave</button></div>
-<div>
-<p id="st" class="dim" role="status">Tap Join, then keep this page open.</p>
-<h1 id="now">Listen together, wherever you are</h1>
-</div>
-<div id="setup">
+<header class="head"><svg viewBox="0 0 35 28" aria-hidden="true"><path d="M0 9.5h5v9H0zM7.5 5.5h5v17h-5zM15 2h5v24h-5zM22.5 5.5h5v17h-5zM30 9.5h5v9h-5z"/></svg><b id="title">BlueSync</b><button id="quit" hidden>Leave</button></header>
+<main id="join">
+<div class="pine intro"><div><h1>Listen together, wherever you are</h1><p class="dim">A friend plays music on a computer, and you hear it here at the same time as the other guests.</p></div>
+<svg viewBox="0 0 240 112" aria-hidden="true"><g fill="none" stroke="#7fb3a4" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path stroke-dasharray="2 9" d="M58 58C84 14 156 14 182 58"/><path d="M4 111V66l34-24 34 24v45M168 111V66l34-24 34 24v45"/></g><g fill="#3ecfa8"><rect x="17" y="80" width="12" height="40" rx="5"/><rect x="32" y="68" width="12" height="52" rx="5"/><rect x="47" y="80" width="12" height="40" rx="5"/><rect x="188" y="80" width="12" height="40" rx="5"/><rect x="204" y="68" width="12" height="52" rx="5"/></g><path fill="#bfe8d6" d="M96 58h48a7 7 0 0 1 7 7v16a7 7 0 0 1-7 7h-30l-11 10v-10h-7a7 7 0 0 1-7-7V65a7 7 0 0 1 7-7z"/><path stroke="#0c4a3e" stroke-width="3" stroke-linecap="round" d="M102 68h36M102 77h22"/></svg></div>
+<form class="rest" id="setup">
 <label id="ask">Room code<input id="code" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="000000"></label>
+<p id="err" class="err" role="alert"></p>
 <label>Your name<input id="who" maxlength="40" autocomplete="off" placeholder="Shown to everyone in the room"></label>
-<button id="go">Join</button>
-</div>
-<section id="scrbox" hidden>
-<canvas id="pic" role="img" aria-label="The host's screen"></canvas>
-<p class="row"><button id="big">Full screen</button><button id="hide">Hide, use less data</button></p>
-</section>
-<p class="dim">Sound stops if the screen turns off or you switch apps, so set a longer screen timeout. On mobile data, sound alone uses about 170 MB an hour; the picture uses much more.</p>
-<section id="knobs" class="stand on" hidden><div>
-<label><span class="val"><span id="dv">0</span> ms</span>Delay<input id="dl" type="range" min="-500" max="500" step="10" value="0"></label>
-<p class="dim">Move the delay if you hear an echo with a device near you.</p></div>
-<label class="vol"><b id="vv"></b>Volume<span class="bar"><input id="vol" type="range" min="0" max="1" step="0.01" value="0.8"><span class="track"><span class="fill" id="level"></span></span></span></label>
-</section>
-</header>
-<main id="right" hidden>
-<form id="want"><label>What should play next?<input id="song" maxlength="200" autocomplete="off" placeholder="A song, a film or a link"></label><button class="gold">Ask</button></form>
-<ol id="asks" aria-label="Asked for"></ol>
-<div id="log" role="log" tabindex="0" aria-label="Chat"></div>
-<form id="say"><label>Chat<input id="msg" maxlength="200" autocomplete="off" placeholder="Write something"></label><button>Send</button></form>
-<p class="dim">In the room: <span id="people"></span></p>
+<button id="go" class="gold">Join</button>
+<p class="dim">You need no app and no account. It uses about 170 MB an hour; the host's screen uses much more.</p>
+<p class="dim">Keep this page open and the screen on.</p>
+</form>
 </main>
+<main id="live" data-tab="songs" hidden>
+<div>
+<section id="scrbox" hidden><canvas id="pic" role="img" aria-label="The host's screen"></canvas><button id="big">Full screen</button></section>
+<div class="pine stage slim"><div><p id="st" class="st" role="status"></p><p class="dim">Playing now</p><p id="now"></p><p>Volume <b id="vv"></b></p><p class="wait" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></p></div>
+<span class="bar"><input id="vol" type="range" min="0" max="1" step="0.01" value="0.8" aria-label="Volume of this phone"><span class="track"><span class="fill" id="level"></span></span></span></div>
+<div class="rest knobs">
+<div class="row"><div><b>Delay</b><p class="dim">Hear an echo? Press −&nbsp;or&nbsp;+.</p></div>
+<div class="delay" role="group" aria-label="Delay"><button id="less" aria-label="Less delay">−</button><output id="dv">0 ms</output><button id="more" aria-label="More delay">+</button></div></div>
+<button class="switch" id="see" role="switch" aria-checked="true" hidden><span>Show the host's screen</span><i></i></button>
+</div>
+</div>
+<div class="seg"><button data-to="songs" aria-pressed="true">Songs</button><button data-to="chat" aria-pressed="false">Chat</button><button data-to="people" aria-pressed="false">People</button></div>
+<div class="rest" id="songs"><form id="want" class="rest" style="padding:0"><label>What should play next?<input id="song" maxlength="200" autocomplete="off" placeholder="Song name or link"></label><button class="gold">Ask for it</button></form>
+<div><h2>Up next</h2><p class="none" id="noasks">Nobody has asked for a song yet.</p><ol id="asks"></ol></div></div>
+<aside>
+<div class="rest" id="folk"><h2>People</h2><ul id="people"></ul></div>
+<div class="rest" id="chat"><h2>Chat</h2><div id="log" role="log" tabindex="0" aria-label="Chat"></div>
+<form id="say" class="say"><input id="msg" maxlength="200" autocomplete="off" aria-label="Message" placeholder="Message"><button>Send</button></form></div>
+</aside>
+</main>
+<main id="off" hidden><div class="pine gone" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+<div class="rest"><h1 id="offtitle"></h1><p id="offtext"></p><button id="again" class="gold big">I have a new code</button></div></main>
 <script>
 /*shared.js*/
 // Protocol: crates/engine/src/room.rs
@@ -45,14 +57,21 @@ let ctx, gain, ws, retry, inside = false, offset = null, best = [], delayMs = 30
 let shots = [], drawing = false, owed = 0;
 const percent = () => { vv.textContent = Math.round(vol.value * 100) + ' %'; level.style.transform = `translateY(${100 - vol.value * 100}%)`; };
 percent(); vol.addEventListener('input', percent);
-const TITLE = now.textContent, mine = new Set();
+const mine = new Set();
 code.value = location.hash.slice(1); ask.hidden = /^\d{6}$/.test(code.value);
 who.value = localStorage.bsName || '';
-if (localStorage.bsAdj) { dl.value = localStorage.bsAdj; adj = +dl.value; dv.textContent = adj; }
+const nudge = by => { adj = Math.max(-500, Math.min(500, adj + by)); dv.textContent = adj + ' ms'; localStorage.bsAdj = adj; };
+if (localStorage.bsAdj) { adj = +localStorage.bsAdj || 0; dv.textContent = adj + ' ms'; }
+less.onclick = () => nudge(-10); more.onclick = () => nudge(10);
+const tabs = [...document.querySelectorAll('[data-to]')];
+tabs.forEach(t => { t.onclick = () => { live.dataset.tab = t.dataset.to; tabs.forEach(o => o.setAttribute('aria-pressed', o === t)); log.scrollTop = log.scrollHeight; }; });
 onhashchange = () => location.reload();
-go.onclick = () => {
+const look = (how, text) => { live.className = how; st.textContent = text; };
+function wrong(text) { ask.hidden = false; err.textContent = text; code.classList.add('bad'); code.focus(); }
+setup.onsubmit = e => {
+  e.preventDefault(); err.textContent = ''; code.classList.remove('bad');
   if (!/^\d{6}$/.test(code.value.trim())) {
-    ask.hidden = false; code.focus(); st.textContent = 'Type the 6-digit room code.'; return;
+    wrong('Type the 6-digit room code.'); return;
   }
   localStorage.bsName = who.value; history.replaceState(null, '', '#' + code.value.trim());
   if (navigator.audioSession) navigator.audioSession.type = 'playback';  // iPhone: ignore the silent switch
@@ -61,17 +80,19 @@ go.onclick = () => {
   gain.gain.setValueAtTime(0, ctx.currentTime);  // fade in
   gain.gain.linearRampToValueAtTime(+vol.value, ctx.currentTime + 2);
   ctx.resume(); awake();
-  show(true); st.textContent = 'Connecting…'; connect();
+  show(live); look('', 'Connecting'); connect();
 };
-quit.onclick = () => leave('You left the room.');
-function show(on) {
-  setup.hidden = on; quit.hidden = knobs.hidden = right.hidden = !on; document.body.className = on ? 'wide' : '';
-  title.textContent = on ? 'Room ' + code.value.trim() : 'Online room'; now.textContent = on ? 'Welcome' : TITLE;
-  if (!on) screenOff();
+quit.onclick = () => leave();
+again.onclick = () => { show(join); ask.hidden = false; code.value = ''; code.focus(); };
+function show(page) {
+  for (const p of [join, live, off]) p.hidden = p !== page;
+  quit.hidden = page !== live; now.textContent = 'Nothing yet';
+  title.textContent = page === live ? 'Room ' + code.value.trim() : 'BlueSync';
+  if (page !== live) screenOff();
 }
-function leave(why) {
+function leave(head, text) {
   clearTimeout(retry); ws.onclose = null; ws.close(); ctx.close(); ctx = gain = null; inside = false;
-  show(false); st.textContent = why; st.className = '';
+  offtitle.textContent = head || ''; offtext.textContent = text || ''; show(head ? off : join);
 }
 const awake = () => navigator.wakeLock?.request('screen').catch(() => {});
 const send = (...f) => { if (ws && ws.readyState === 1) ws.send(f.join('\t')); };
@@ -81,15 +102,11 @@ function connect() {
   ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'); ws.binaryType = 'arraybuffer';
   ws.onopen = () => send('join', code.value.trim(), who.value.replace(/\t/g, ' '));
   ws.onclose = () => {
-    inside = false; screenOff(); st.className = '';
-    st.textContent = 'Disconnected, trying again… If it stays like this, ask the host for a new link.';
+    inside = false; screenOff();
+    look('lost', 'Connecting again. If it stays like this, ask the host for a new link.');
     retry = setTimeout(connect, 2000);
   };
   ws.onmessage = e => typeof e.data === 'string' ? words(e.data.split('\t')) : bytes(e.data);
-}
-function line(where, name, text, tag) {
-  const p = document.createElement(tag), b = document.createElement('b');
-  b.textContent = name; p.append(b, ' ', text); where.append(p); return p;
 }
 function words([kind, ...f]) {
   if (!ctx) return;
@@ -101,17 +118,22 @@ function words([kind, ...f]) {
     inside = true; delayMs = +f[0]; offset = null; best = []; nextT = 0; owed = 0; log.textContent = '';
     for (let i = 0; i < 10; i++) setTimeout(ping, i * 100);
   } else if (kind === 'no') {
-    ask.hidden = false; leave('Not let in: the code is wrong, or the room is full or locked.');
-  } else if (kind === 'out') leave('The host removed you from the room.');
-  else if (kind === 'bye') leave('The host closed the room.');
-  else if (kind === 'people') people.textContent = f.join(', ');
-  else if (kind === 'now') now.textContent = f[0] || 'Welcome';
+    leave(); wrong('You were not let in. The code is wrong, or the room is full or locked. Ask your friend.');
+  } else if (kind === 'out') leave('You are no longer in the room', 'The host removed you.');
+  else if (kind === 'bye') leave('The room is closed', 'The host closed it. For a new room you need a new link or code.');
+  else if (kind === 'people') people.replaceChildren(...f.map(name => { const li = document.createElement('li'); li.textContent = name; return li; }));
+  else if (kind === 'now') now.textContent = f[0] || 'Nothing yet';
   else if (kind === 'chat') {
-    const p = line(log, f[0], f[1], 'p'); if (mine.has(f[1]) && f[0] === (who.value.trim() || 'Someone')) p.className = 'me';
+    const p = document.createElement('p'), b = document.createElement('b'), me = mine.has(f[1]) && f[0] === (who.value.trim() || 'Someone');
+    b.textContent = me ? 'You' : f[0]; p.append(b, f[1]); if (me) p.className = 'me'; log.append(p);
     while (log.children.length > 100) log.firstChild.remove();
     log.scrollTop = log.scrollHeight;
   } else if (kind === 'list') {
-    asks.textContent = ''; for (let i = 0; i + 1 < f.length; i += 2) line(asks, f[i], f[i + 1], 'li');
+    asks.textContent = ''; noasks.hidden = f.length > 1;
+    for (let i = 0; i + 1 < f.length; i += 2) {
+      const li = document.createElement('li'), b = document.createElement('b');
+      li.textContent = f[i + 1]; b.textContent = 'Asked by ' + f[i]; li.append(b); asks.append(li);
+    }
   }
 }
 for (const [form, field, kind] of [[say, msg, 'say'], [want, song, 'ask']]) form.onsubmit = e => {
@@ -122,22 +144,22 @@ vol.oninput = () => {
   if (!gain) return;
   gain.gain.cancelScheduledValues(0); gain.gain.setTargetAtTime(+vol.value, ctx.currentTime, 0.05);
 };
-dl.oninput = () => { adj = +dl.value; dv.textContent = adj; localStorage.bsAdj = adj; };
 document.addEventListener('visibilitychange', () => {
   if (ctx && !document.hidden) { ctx.resume(); nextT = 0; awake(); } askMore();
 });
 document.addEventListener('click', () => { if (ctx && ctx.state !== 'running') ctx.resume(); });
 setInterval(() => {
   if (!inside) return;
-  st.textContent = ctx.state !== 'running' ? 'Paused by the phone: tap the page to continue'
-    : played ? 'Playing, in sync with the room' : 'In the room. Waiting for the host to play something…';
-  st.className = played && ctx.state === 'running' ? 'playing' : ''; played = 0;
+  if (ctx.state !== 'running') look('', 'Paused by the phone. Tap the page to go on.');
+  else if (played) look('on', 'Playing in step');
+  else look('', 'Waiting for the host to play something');
+  played = 0;
 }, 1500);
 function bytes(buf) {
   if (!ctx) return;
   const d = new DataView(buf), type = d.getUint8(0);
   if (type === 7) screenOff();
-  else if (type === 6) { scrbox.hidden = false; shots.push(readTiles(buf)); owed++; askMore(); }
+  else if (type === 6) { see.hidden = false; scrbox.hidden = pic.hidden; shots.push(readTiles(buf)); owed++; askMore(); }
   else if (type === 10) sound(d);
 }
 // ---- sound: IMA ADPCM, as in room.rs ----
@@ -173,7 +195,7 @@ function askMore() {  // no pictures are sent while nobody looks
   if (document.hidden || pic.hidden || !ws || ws.readyState !== 1) return;
   for (; owed > 0; owed--) ws.send(new Uint8Array([0]));
 }
-function screenOff() { shots = []; scrbox.hidden = true; pic.width = pic.width; small(); }
+function screenOff() { shots = []; see.hidden = scrbox.hidden = true; pic.width = pic.width; small(); }
 function small() { pic.classList.remove('full'); if (document.fullscreenElement) document.exitFullscreen(); }
 (function draw() {
   requestAnimationFrame(draw);
@@ -184,10 +206,9 @@ function small() { pic.classList.remove('full'); if (document.fullscreenElement)
   drawing = true; paint(due).catch(() => {}).finally(() => { drawing = false; });
 })();
 big.onclick = () => {
-  if (pic.hidden) hide.onclick();
   pic.classList.add('full'); document.documentElement.requestFullscreen?.().catch(() => {});  // not on iPhone
 };
 pic.onclick = small;
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) small(); });
-hide.onclick = () => { pic.hidden = !pic.hidden; hide.textContent = pic.hidden ? 'Show the screen' : 'Hide, use less data'; askMore(); };
+see.onclick = () => { scrbox.hidden = pic.hidden = !pic.hidden; see.setAttribute('aria-checked', !pic.hidden); askMore(); };
 </script></body></html>

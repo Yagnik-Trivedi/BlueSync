@@ -46,7 +46,7 @@ Only one receiver page per phone, and never open the receiver page on the laptop
 | T39 | Sound in remote control | As T34, then two PCs | Switch Sound on | The PC's sound is heard there and still on the PC; no growing delay |
 | T40 | Clipboard and files | As T34, then two PCs | Copy text, then two files, get them; send text and a file back | Text can be pasted; files are complete in Downloads\BlueSync; an existing name gets a number |
 | T41 | Start with Windows | PC only | Tick it under Settings, sign out and in | Only the tray icon appears, nothing plays; the icon opens the window; unticking removes it |
-| T42 | Phone as source | Android 10+ phone, 1 other device | "Start from this phone", play YouTube, volume down | The other device plays; messages arrive; Stop ends it |
+| T42 | Phone as source | Android 10+ phone, 1 other device | "Play this phone's sound", "Start", play YouTube, volume down | The other device plays; messages arrive; Stop ends it |
 | T43 | Linux | Linux PC, 1 phone with the app | `bluesync-linux.sh build`, then `send`; Ctrl+C | Phone and the PC's own speakers play in sync; the normal output is back afterwards |
 | T44 | Online room by QR | PC with cloudflared, 1 phone on mobile data (Wi-Fi off) | "Online room", "Open a room", wait for the QR code, scan it, Join, play a song | The phone plays it about 3 s later without gaps; the PC still plays normally |
 | T45 | Room by code | 1 phone, 1 other PC | Phone: open `ntfy.sh/bluesync-<code>`, tap the link. PC: type the code under "Join a room". Also try a code nobody uses | Both reach the room; the unused code says no open room has it |
@@ -63,7 +63,7 @@ Only one receiver page per phone, and never open the receiver page on the laptop
 | T56 | New design | PC, 1 phone | Open every tab and section, light and dark, small window, large text on the phone | Everything readable, nothing cut off |
 | T37 | Without Tailscale | PC only | Tick the box with Tailscale off, then connect it | Says it is not connected, then continues by itself |
 | T20 | Laptop changes Wi-Fi | 2 networks, 1 phone | During T18, move laptop and phone to the other network, scan the new QR code | QR code changes within about 6 s and the phone plays again |
-| T57 | Motion | 1 BT device | Play for a minute; tick "Calm mode" under Settings, then untick it. Stop, switch off "Animation effects" in Windows (Settings, Accessibility, Visual effects), click the BlueSync window, Start | At Start the bars hop out of time, then once together, and turn green; the sound does not wait for them. Then they rise and sink softly, all together, with no new cracks in the sound; Calm mode stops it at once; with the Windows switch off nothing moves |
+| T57 | Motion | 1 BT device | Play for a minute; switch "Calm mode" on under Settings, then off again. Stop, switch off "Animation effects" in Windows (Settings, Accessibility, Visual effects), click the BlueSync window, Start | At Start the bars hop out of time, then once together, and turn green; the sound does not wait for them. Then they rise and sink softly, all together, with no new cracks in the sound; Calm mode stops it at once; with the Windows switch off nothing moves |
 | T58 | Remembered tab | PC only | Open another tab, quit from the tray icon, start again; also with Calm mode ticked | Same tab, Calm mode still ticked, nothing starts by itself |
 | T59 | Shared folder | PC and a paired phone, Tailscale | Share screen: "Share a folder". Phone: open the address with `/files`; open a photo, play a video and jump in it, save a file, add one with a name that exists | All work; the added file gets a number and the old one is unchanged; the PC's screen can be locked meanwhile |
 | T60 | Shared folder ends | As T59 | While a large file is being saved, press "Stop sharing"; share again, then press "Remove" for the phone. Open `/files` on a device that is not paired | The download breaks off each time; the device that is not paired sees no names |
@@ -71,6 +71,7 @@ Only one receiver page per phone, and never open the receiver page on the laptop
 | T62 | New look on phones | 1 iPhone, 1 Android phone, also with 200 % text | Theater page, room page, control page, files page and the Android app: move the volume bar, turn the phone | Nothing cut off, the volume bar follows the finger and the page does not scroll with it |
 | T63 | Test clicks, leaving, "New" | PC, 2 Bluetooth devices, 1 phone, a room with 1 guest | Start, "Test clicks": press + or − until you hear one click, press "I hear one click". Theater: let a phone leave. Room: let the guest ask for a song while you are on another tab, look, change the tab, come back | The two marks come closer, join, and the clicks stop; the phone's bar sinks; "New" shows until you have looked and left the tab |
 | T64 | Finger hint | A phone paired with the PC | Open the control page, connect, press "Got it", connect again | The hint shows only the first time; each movement in it does what it says |
+| T65 | Android app, page by page | 1 Android phone, the PC, light and dark, 200 % text, TalkBack | Open every line on the start page and go back with the arrow and with Android's own back. "Play along": "Open the camera", scan, "Open it", Start; slide the volume bar; −/+; Stop. Type a wrong code | Back leads to the start page, not out of the app; after Start the playing page opens by itself; the bar follows the finger; TalkBack can change the volume; a wrong code leads back with the reason in red |
 
 Report for each: pass/fail, what you heard, and the status text shown in the app and on the phone.
 
@@ -109,3 +110,7 @@ Report for each: pass/fail, what you heard, and the status text shown in the app
   dashes, finger hint, README pictures. Looked at with sample data: the new Windows states, and all four web pages at 360 px,
   light, dark and with 200 % text (which was cut off in places before; repaired). The Android app was only built and
   linted, not seen on a screen. Not run on devices: do T57 to T64.
+- 2026-12-31: all layouts rebuilt after the design's boards (Windows, web pages, Android as separate pages, GitHub pictures).
+  Build, lint and all unit tests pass (30). Looked at with sample data: every Windows tab, light and dark, and the web pages at
+  360, 390 and 1280 px, also with 200 % text. Processor use of the window while playing: 5.6 % of one core, 0 when stopped
+  or minimised. The Android app was only built and linted (277 KB), not seen on a screen. Not run on devices: do T56 to T65.

@@ -4,17 +4,19 @@
 <meta name="theme-color" content="#0c4a3e"><meta name="mobile-web-app-capable" content="yes"><title>BlueSync PC</title>
 <style>
 :root{color-scheme:dark}*{box-sizing:border-box}[hidden]{display:none!important}
-html,body{margin:0;height:100%;overflow:hidden;background:#0c4a3e;color:#ffffff;font:1rem/1.45 system-ui,sans-serif;overscroll-behavior:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#08352c;color:#ffffff;font:1rem/1.45 system-ui,sans-serif;overscroll-behavior:none}
 body{display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 #start{margin:auto;padding:1.5rem;max-width:26rem}h1{font-size:1.7rem;line-height:1.2;font-weight:600;letter-spacing:-.01em;margin:0 0 .5rem}
 #number{font-size:2.4rem;font-weight:700;letter-spacing:.15em;margin:.5rem 0}
-label{color:#bfe8d6;font-size:.9rem}input{width:100%;margin:.25rem 0 1rem;padding:.7rem .8rem;font:inherit;color:inherit;background:#08352c;border:1.5px solid #7fb3a4;border-radius:12px}
+label{color:#bfe8d6;font-size:.9rem}input{width:100%;margin:.25rem 0 1rem;padding:.7rem .8rem;font:inherit;color:inherit;background:#0c4a3e;border:1.5px solid #7fb3a4;border-radius:10px}
 button{font:600 .95rem system-ui,sans-serif;color:#fff;background:none;border:1.5px solid #7fb3a4;border-radius:12px;min-height:3rem;flex:none;padding:.6rem 1rem;min-width:2.9rem}
 button:active{background:#2b6156}button.on,#go{color:#10211d;background:#ffc23d;border-color:#ffc23d}#go{width:100%;padding:1rem}:focus-visible{outline:3px solid #ffc23d}
-#view{flex:1;min-height:0;position:relative;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#view{background:#10211d;flex:1;min-height:0;position:relative;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #pic{position:absolute;left:0;top:0;transform-origin:0 0}
 #start a{color:#3ecfa8;display:inline-block;padding:.7rem 0}
-#keys{display:flex;gap:.4rem;padding:.4rem;overflow-x:auto;flex:none}
+#head{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .7rem;padding:.35rem .5rem .35rem 1rem;flex:none}#head span{flex:1;display:flex;align-items:center;gap:.5rem;color:#bfe8d6}
+#head span::before{content:"";flex:none;width:.7rem;height:.7rem;border-radius:3px;background:#3ecfa8}
+#keys{display:flex;flex-wrap:wrap;gap:.5rem;padding:.6rem;flex:none;max-height:45vh;overflow-y:auto}#keys button{flex:1 0 auto;padding:.5rem .75rem}#rest{display:contents}
 #more,#hint{position:fixed;inset:0;z-index:5;background:#000a;display:grid;place-items:center;padding:1rem;overflow:auto}
 #more>div,#hint>div{background:#08352c;border-radius:18px;padding:1rem;width:100%;max-width:30rem}
 #more p{margin:0 0 .7rem}.row{display:flex;flex-wrap:wrap;gap:.5rem}#got a{color:#3ecfa8;display:block;padding:.5rem 0;overflow-wrap:anywhere}
@@ -26,13 +28,13 @@ button:active{background:#2b6156}button.on,#go{color:#10211d;background:#ffc23d;
 </style></head><body>
 <div id="start"><h1>Control this PC</h1><p id="st" role="status"></p><p id="number" hidden></p>
 <div id="form"><label>Name of this phone<input id="who" maxlength="40" autocomplete="off"></label><button id="go">Connect</button></div><p><a href="/files">Open the shared folder</a></p></div>
+<header id="head" hidden><b>Your PC</b><span>You can control it</span><button id="bye">Leave</button></header>
 <div id="view" hidden><canvas id="pic" role="img" aria-label="The PC's screen"></canvas></div>
 <div id="keys" hidden>
 <button id="kb">Keyboard</button><button id="rc">Right click</button><button data-k="27">Esc</button><button data-k="9">Tab</button>
-<button data-k="91">Win</button><button data-c="c">Copy</button><button data-c="v">Paste</button><button data-c="z">Undo</button><button data-k="46">Del</button>
+<button data-k="91">Win</button><button id="ctl" aria-pressed="false">Ctrl</button><button id="all" aria-expanded="false">More</button><span id="rest" hidden><button data-c="c">Copy</button><button data-c="v">Paste</button><button data-c="z">Undo</button><button data-k="46">Del</button>
 <button data-k="37" aria-label="Left">←</button><button data-k="38" aria-label="Up">↑</button><button data-k="40" aria-label="Down">↓</button><button data-k="39" aria-label="Right">→</button>
-<button id="mon">Next monitor</button><button id="snd">Sound</button><button id="clip">Clipboard, files</button>
-<button id="bye">Disconnect</button></div>
+<button id="mon">Next monitor</button><button id="snd">Sound</button><button id="clip">Clipboard, files</button></span></div>
 <div id="more" hidden role="dialog" aria-label="Clipboard and files"><div>
 <p id="note" role="status">Copy something on the PC first (text, or files in Explorer), then get it here. Files you send go to Downloads\BlueSync on the PC.</p>
 <p class="row"><button id="take">Get what is copied on the PC</button></p><p id="got"></p>
@@ -56,7 +58,7 @@ let ws = null, wanted = false, retry, drawing = false, next = [];
 who.value = localStorage.bsName || (/iPhone|iPad|Android/.exec(navigator.userAgent) || ['Phone'])[0];
 st.textContent = 'Tap Connect. The first time, someone at the PC must allow it.';
 go.onclick = () => { localStorage.bsName = who.value; wanted = true; connect(); };
-bye.onclick = () => leave('Disconnected.');
+bye.onclick = () => leave('You left the PC.');
 function connect() {
   clearTimeout(retry);
   st.textContent = 'Connecting…'; form.hidden = true;
@@ -98,7 +100,7 @@ function leave(why) {
   show(false); number.hidden = true; form.hidden = false; st.textContent = why;
 }
 function show(on) {
-  start.hidden = on; view.hidden = keys.hidden = !on;
+  start.hidden = on; head.hidden = view.hidden = keys.hidden = !on;
   if (!on) { next = []; type.blur(); more.hidden = hint.hidden = true; }
 }
 const send = b => { if (ws && ws.readyState === 1) ws.send(b); };
@@ -196,8 +198,14 @@ const press = k => { input(3, k, 1); input(3, k, 0); };
 keys.onclick = e => {
   const { k, c } = e.target.dataset;
   if (k) press(+k);
-  if (c) { input(3, 17, 1); input(5, c.charCodeAt(0), 1); input(5, c.charCodeAt(0), 0); input(3, 17, 0); }
+  if (c) combo(c);
 };
+const combo = c => { input(3, 17, 1); input(5, c.charCodeAt(0), 1); input(5, c.charCodeAt(0), 0); input(3, 17, 0); };
+// Ctrl waits for the next letter of the keyboard.
+let ctrl = false;
+const hold17 = on => { ctrl = on; ctl.className = on ? 'on' : ''; ctl.setAttribute('aria-pressed', on); };
+ctl.onclick = () => { hold17(!ctrl); if (ctrl && document.activeElement !== type) kb.onclick(); };
+all.onclick = () => { rest.hidden = !rest.hidden; all.setAttribute('aria-expanded', !rest.hidden); all.textContent = rest.hidden ? 'More' : 'Less'; place(); };
 // The hidden field always holds some spaces, so that the phone's Backspace has something to delete.
 const PAD = ' '.repeat(20); let was = PAD;
 const reset = () => { type.value = was = PAD; type.setSelectionRange(PAD.length, PAD.length); };
@@ -207,7 +215,7 @@ type.oninput = e => {  // also handles autocorrect: remove what changed, type th
   const now = [...type.value], old = [...was]; let i = 0;
   while (i < now.length && i < old.length && now[i] === old[i]) i++;
   for (let n = old.length - i; n > 0; n--) press(8);
-  for (const c of now.slice(i)) if (c === '\n') press(13); else input(4, c.codePointAt(0));
+  for (const c of now.slice(i)) if (c === '\n') press(13); else if (ctrl && /^[a-z0-9]$/i.test(c)) { combo(c.toLowerCase()); hold17(false); } else input(4, c.codePointAt(0));
   was = type.value;
   if (!e.isComposing && (was.length < 5 || was.length > 200 || was.endsWith('\n'))) reset();
 };

@@ -3,40 +3,42 @@
 <meta name="theme-color" content="#0c4a3e"><title>BlueSync</title>
 <style>
 /*shared.css*/
-#go.stop+.stand .fill{background:var(--leaf)}main section{padding-bottom:1rem;border-bottom:1px solid var(--line)}summary{min-height:2.75rem;cursor:pointer}
+@media(min-width:60rem){#live>:first-child{display:flex;flex-direction:column}#live .stage{flex:1}}
+summary{min-height:2.75rem;cursor:pointer}
+.only .head,.only .rest,.only .bar,.only .num,.only .vol,.only #big{display:none}
 #pop{position:fixed;inset:0 0 auto;z-index:9;padding:.6rem;display:grid;gap:.5rem;justify-items:center;pointer-events:none}
 #pop button{pointer-events:auto;justify-content:flex-start;width:100%;max-width:30rem;padding:1rem 1.25rem;font-size:1.15rem;text-align:left;color:var(--on);
-background:var(--mint);border-radius:12px;overflow-wrap:anywhere;box-shadow:0 6px 24px #0008}
-</style></head><body class="wide">
+background:var(--mint);border:0;border-radius:12px;overflow-wrap:anywhere;box-shadow:0 6px 24px #0008}
+</style></head><body>
 <div id="pop" role="alert"></div>
-<header>
-<div class="top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h2v6H3zM7 6h2v12H7zM11 3h2v18h-2zM15 6h2v12h-2zM19 9h2v6h-2z"/></svg><b>BlueSync</b></div>
-<h1>In time with the laptop</h1>
-<p id="st" class="dim" role="status">Tap Start, then keep this page open.</p>
-<div id="setup">
-<label id="ask">Room code<input id="code" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="000000"></label>
+<header class="head"><svg viewBox="0 0 35 28" aria-hidden="true"><path d="M0 9.5h5v9H0zM7.5 5.5h5v17h-5zM15 2h5v24h-5zM22.5 5.5h5v17h-5zM30 9.5h5v9h-5z"/></svg><b>BlueSync</b><button id="quit" hidden>Stop</button></header>
+<main id="join">
+<div class="pine intro"><div><h1>This phone becomes a speaker</h1><p class="dim">It plays the laptop's sound, in one beat with the other phones.</p></div>
+<svg viewBox="0 0 240 112" aria-hidden="true"><g fill="none" stroke="#7fb3a4" stroke-width="3" stroke-linecap="round"><rect x="72" y="36" width="96" height="66" rx="8"/><path d="M64 110.5h112"/></g><path fill="#fff" d="M103 52h13v13h-13zM124 52h13v13h-13zM103 73h13v13h-13zM124 73h6v6h-6zM131 80h6v6h-6z"/><g fill="#0c4a3e" stroke="#bfe8d6" stroke-width="3"><rect x="4" y="62" width="26" height="60" rx="6"/><rect x="38" y="50" width="26" height="70" rx="6"/><rect x="176" y="50" width="26" height="70" rx="6"/><rect x="210" y="62" width="26" height="60" rx="6"/></g><g fill="#3ecfa8"><rect x="12" y="78" width="10" height="40" rx="4"/><rect x="46" y="68" width="10" height="50" rx="4"/><rect x="184" y="68" width="10" height="50" rx="4"/><rect x="218" y="78" width="10" height="40" rx="4"/></g></svg></div>
+<form class="rest" id="setup">
 <label>Name of this phone<input id="who" maxlength="40" autocomplete="off" placeholder="Shown to the others"></label>
+<label id="ask">Room code<input id="code" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="000000"></label>
+<p id="err" class="err" role="alert"></p>
+<button id="go" class="gold">Start</button>
+<p class="dim">Keep this page open and the screen on.</p>
+<p class="dim">Not encrypted. Use a Wi-Fi you trust.</p>
+</form>
+</main>
+<main id="live" hidden>
+<div>
+<section id="scrbox" hidden><canvas id="pic" role="img" aria-label="The laptop's screen"></canvas><button id="big">Full screen</button></section>
+<div class="pine stage"><div><p id="st" class="st" role="status"></p><p id="vv" class="num"></p><p class="dim vol">Volume. Slide the bar.</p><p class="wait" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></p></div>
+<span class="bar"><input id="vol" type="range" min="0" max="1" step="0.01" value="0.8" aria-label="Volume of this phone"><span class="track"><span class="fill" id="level"></span></span></span></div>
 </div>
-<section id="scrbox" hidden>
-<canvas id="pic" role="img" aria-label="The laptop's screen"></canvas>
-<p class="row"><button id="big">Full screen</button><button id="hide">Hide</button></p>
-</section>
-<button id="go">Start</button>
-<section class="stand" id="stand"><div>
-<label><span class="val"><span id="dv">0</span> ms</span>Delay<input id="dl" type="range" min="-200" max="300" step="5" value="0"></label>
-<p class="dim">Move the delay if you hear an echo.</p></div>
-<label class="vol"><b id="vv"></b>Volume<span class="bar"><input id="vol" type="range" min="0" max="1" step="0.01" value="0.8"><span class="track"><span class="fill" id="level"></span></span></span></label>
-</section>
-</header>
-<main>
-<section><form id="say"><label>Message to everyone<input id="msg" maxlength="200" autocomplete="off" placeholder="Pops up on every device"></label><button>Send</button></form></section>
-<section id="appbox" hidden>
-<h2>Play with the screen off</h2>
-<p class="dim">The Android app keeps playing when you lock the phone or use other apps.</p>
-<p class="row"><a class="btn" href="/app.apk">Get the app</a><a class="btn" id="openapp" href="#">Open it</a></p>
-</section>
-<p id="tip" class="dim">Sound stops if the screen turns off or you switch apps, so set a longer screen timeout. For the best sync use the phone's own speaker, not Bluetooth.</p>
+<div class="rest side">
+<div class="row"><div><b>Delay</b><p class="dim">Hear an echo? Press −&nbsp;or&nbsp;+.</p></div>
+<div class="delay" role="group" aria-label="Delay"><button id="less" aria-label="Less delay">−</button><output id="dv">0 ms</output><button id="more" aria-label="More delay">+</button></div></div>
+<button class="switch line" id="see" role="switch" aria-checked="true" hidden><span>Show the laptop's screen<br><span class="dim">Video runs 0.25 s or more ahead of the sound.</span></span><i></i></button>
+<form id="say" class="say line"><input id="msg" maxlength="200" autocomplete="off" aria-label="Message to everyone" placeholder="Message to everyone"><button>Send</button></form>
+<div id="appbox" class="row line" hidden><p class="dim">The Android app also plays with the screen off.</p><a class="btn" href="/app.apk">Get the app</a><a class="btn" id="openapp" href="#">Open it</a></div>
+<p class="dim line">Keep this page open and the screen on, so set a longer screen timeout. For the best sync use the phone's own speaker, not Bluetooth.</p>
 <details><summary class="dim">Connection details</summary><p id="info" class="dim">Not connected.</p></details>
+</div>
 </main>
 <script>
 /*shared.js*/
@@ -63,14 +65,17 @@ openapp.onclick = () => { openapp.href = `bluesync://join?host=${location.hostna
 onhashchange = () => location.reload();  // a new QR code opened in this tab
 who.value = localStorage.bsName || '';
 who.onchange = () => { localStorage.bsName = who.value; };
-if (localStorage.bsAdj) { dl.value = localStorage.bsAdj; adj = +dl.value; dv.textContent = adj; }
-go.onclick = () => {
-  if (room !== null) { leave('Stopped.'); return; }
+if (localStorage.bsAdj) { adj = +localStorage.bsAdj || 0; }
+const nudge = by => { adj = Math.max(-200, Math.min(300, adj + by)); dv.textContent = adj + ' ms'; localStorage.bsAdj = adj; };
+if (adj) dv.textContent = adj + ' ms';
+less.onclick = () => nudge(-10); more.onclick = () => nudge(10);
+setup.onsubmit = e => {
+  e.preventDefault(); err.textContent = ''; code.classList.remove('bad');
   if (!/^\d{6}$/.test(code.value.trim())) {
-    ask.hidden = false; code.focus(); st.textContent = 'Type the 6-digit room code shown on the laptop.'; return;
+    ask.hidden = false; code.focus(); wrong('Type the 6-digit room code shown on the laptop.'); return;
   }
   room = +code.value; history.replaceState(null, '', '#' + code.value.trim());  // survives a reload
-  go.textContent = 'Stop'; go.className = 'stop'; setup.hidden = true; st.textContent = 'Connecting…';
+  show(true); look('', 'Connecting');
   if (navigator.audioSession) navigator.audioSession.type = 'playback';  // iPhone: ignore the silent switch
   ctx = new AudioContext({ latencyHint: 'playback' });
   gain = ctx.createGain(); gain.connect(ctx.destination);
@@ -80,13 +85,16 @@ go.onclick = () => {
   navigator.wakeLock?.request('screen').catch(() => {});
   connect();
 };
+quit.onclick = () => leave('');
+const show = on => { join.hidden = on; quit.hidden = live.hidden = !on; };
+const look = (how, text) => { live.className = how; st.textContent = text; };
+function wrong(text) { err.textContent = text; code.classList.add('bad'); }
 function leave(why) {
   if (scr) { scr.onclose = null; scr.close(); scr = null; } clearTimeout(scrRetry); screenOff();
   ws.onclose = null; ws.close(); clearTimeout(retry);  // it must not reconnect by itself
   ctx.close(); ctx = gain = null; room = null;
   n = { pong: 0, audio: 0, late: 0, played: 0 };
-  go.textContent = 'Start'; go.className = ''; setup.hidden = false;
-  st.textContent = why; st.className = ''; info.textContent = 'Not connected.';
+  show(false); err.textContent = why; info.textContent = 'Not connected.';
 }
 vol.oninput = () => {
   if (!gain) return;
@@ -98,17 +106,16 @@ document.onvisibilitychange = () => {
   ctx.resume(); lateSince = 0; nextT = 0;
   navigator.wakeLock?.request('screen').catch(() => {});
 };
-dl.oninput = () => { adj = +dl.value; dv.textContent = adj; localStorage.bsAdj = adj; };
 const nowUs = () => BigInt(Math.round(performance.now() * 1000));
 function connect() {
   ws = new WebSocket('ws://' + location.host + '/ws'); ws.binaryType = 'arraybuffer';
   ws.onopen = () => {
-    st.textContent = 'Connected, syncing…';
+    look('', 'Falling into step');
     offset = null; best = []; nextT = 0; lateSince = 0;  // the laptop may have restarted
     for (let i = 0; i < 10; i++) setTimeout(() => ping(), i * 60); // settle the clock before playing
   };
   ws.onclose = () => {
-    st.className = ''; st.textContent = 'Disconnected, retrying… (if the laptop changed Wi-Fi, scan its QR code again)'; retry = setTimeout(connect, 1000);
+    look('lost', 'Connecting again. If the laptop changed its Wi-Fi, scan the QR code again.'); retry = setTimeout(connect, 1000);
   };
   ws.onmessage = e => handle(new DataView(e.data));
 }
@@ -138,9 +145,9 @@ function popUp(text) {
 }
 setInterval(() => {  // live diagnostics
   if (!ws || ws.readyState !== 1 || room === null) return;
-  st.textContent = ctx.state !== 'running' ? 'Paused by the phone: tap the page to continue'
-    : n.played ? 'Playing' : offset === null ? 'Connected, syncing clock…' : 'Connected, waiting for audio…';
-  st.className = ctx.state === 'running' && n.played ? 'playing' : '';
+  if (ctx.state !== 'running') look('', 'Paused by the phone. Tap the page to go on.');
+  else if (n.played) look('on', 'Playing in step');
+  else look('', offset === null ? 'Falling into step' : 'Ready. Play something on the laptop.');
   info.textContent = `(sync ${n.pong}, packets ${n.audio}, late ${n.late}` +
     `, delay ${Math.max(delayMs, Math.round(needMs))} ms` +
     (needMs > delayMs ? `, waiting for the laptop to reach ${Math.round(needMs)} ms)` : ')') +
@@ -164,8 +171,8 @@ function handle(d) {
     return;
   }
   if (type === 5) {  // a wrong code, or the laptop's app was restarted and has a new one
-    leave('Wrong or old room code. Type the one shown on the laptop, or scan its QR code again.');
-    code.value = ''; ask.hidden = false; return;
+    leave(''); ask.hidden = false; code.value = '';
+    wrong('The code is not right. Look at the laptop and type it again, or scan the QR code.'); return;
   }
   if (type === 4) {
     const s = i => new TextDecoder().decode(new Uint8Array(d.buffer, i[0], i[1] - i[0])), at = 6 + d.getUint8(5);
@@ -228,7 +235,7 @@ function connectScreen() {
     if (type === 5 && only) { scr.onclose = null; st.textContent = 'The laptop has a new room code. Go back and join again.'; }
     if (type === 7) screenOff();
     if (type !== 6) return;
-    scrbox.hidden = false; st.hidden = !!only;
+    see.hidden = false; scrbox.hidden = pic.hidden; st.hidden = !!only;
     shots.push(readTiles(e.data));
     owed++; askMore();
   };
@@ -238,7 +245,7 @@ function askMore() {  // no pictures are sent while nobody looks
   for (; owed > 0; owed--) scr.send(new Uint8Array([0]));
 }
 function screenOff() {
-  shots = []; scrbox.hidden = true; st.hidden = false; pic.width = pic.width;  // clears it
+  shots = []; see.hidden = scrbox.hidden = true; st.hidden = false; pic.width = pic.width;  // clears it
   if (only) st.textContent = 'The laptop is not showing its screen.'; else small();
 }
 function small() {
@@ -255,16 +262,14 @@ function small() {
   paint(now).catch(() => {}).finally(() => { drawing = false; });
 })();
 big.onclick = () => {
-  if (pic.hidden) hide.onclick();
   pic.classList.add('full'); document.documentElement.requestFullscreen?.().catch(() => {});  // not on iPhone
 };
 pic.onclick = () => { if (!only) small(); };
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) small(); });
 document.addEventListener('visibilitychange', askMore);
-hide.onclick = () => { pic.hidden = !pic.hidden; hide.textContent = pic.hidden ? 'Show' : 'Hide'; askMore(); };
+see.onclick = () => { scrbox.hidden = pic.hidden = !pic.hidden; see.setAttribute('aria-checked', !pic.hidden); askMore(); };
 if (only) {
-  document.querySelectorAll('section,h1,main,.top').forEach(e => { if (!e.contains(st) && e !== scrbox) e.hidden = true; });
-  setup.hidden = go.hidden = true; pic.classList.add('full');
+  document.body.className = 'only'; show(true); pic.classList.add('full');
   adj = +only[1]; room = +code.value; st.textContent = 'Connecting…'; connectScreen();
 }
 </script></body></html>

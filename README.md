@@ -1,6 +1,6 @@
 # BlueSync
 
-![BlueSync. One sound, many devices, in step.](docs/banner.svg)
+![BlueSync. One computer's sound, many devices, one beat.](docs/banner.svg)
 
 Play one computer's sound in sync on several Bluetooth devices, phones and PCs.
 
@@ -9,6 +9,8 @@ Play one computer's sound in sync on several Bluetooth devices, phones and PCs.
 
 > **Early test version.** Playing on phones in a browser has worked on real devices. Most other features are built but not yet tried on real hardware, and some, like the online room, have never been used. [TESTING.md](TESTING.md) says what was tested.
 
+![Five bars move out of time, then in one beat](docs/beat.svg)
+
 ## What you can do
 
 - **Listen together on earphones.** Up to 5 Bluetooth earphones, headphones or speakers play the same sound. The laptop stays silent.
@@ -16,14 +18,16 @@ Play one computer's sound in sync on several Bluetooth devices, phones and PCs.
 - **Listen with friends anywhere (Online room).** They open a link in a browser, hear what you play, chat and ask for songs.
 - **Share a screen or help someone.** Show your screen, or use another PC or your Android phone. The owner always decides first.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/home-dark.png"><img src="docs/home-light.png" width="49%" alt="Home: what is playing and the four things BlueSync can do"></picture>
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/earphones-dark.png"><img src="docs/earphones-light.png" width="49%" alt="Earphones: three devices playing, each with its volume bar and delay"></picture>
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/theater-dark.png"><img src="docs/theater-light.png" width="49%" alt="Theater: four phones connected, with QR code and room code"></picture>
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/room-dark.png"><img src="docs/room-light.png" width="49%" alt="Online room: song requests, chat and guests"></picture>
+<table>
+<tr><td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/earphones-dark.png"><img src="docs/earphones-light.png" alt="Three devices playing, each with its volume bar and delay"></picture><br><sub>Earphones: one bar for each device.</sub></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/theater-dark.png"><img src="docs/theater-light.png" alt="Four phones and a speaker playing, with QR code and room code"></picture><br><sub>Theater: many phones, one sound.</sub></td></tr>
+<tr><td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/room-dark.png"><img src="docs/room-light.png" alt="Song requests, chat and the room's code"></picture><br><sub>Online room: chat and song requests.</sub></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/share-dark.png"><img src="docs/share-light.png" alt="Address and one-time code of this PC"></picture><br><sub>Share screen: the owner decides first.</sub></td></tr>
+</table>
 
-*Drawn with sample names, from the newest code. Version 0.1.0 still has the earlier look and no Home tab.*
+*Drawn with sample names, from the newest code. Version 0.1.0 still has the earlier look.*
 
-![Any app plays sound; BlueSync on the PC sends it, timed to match, to Bluetooth earphones, to phones and PCs on the same Wi-Fi, or to friends anywhere](docs/how-it-works.svg)
+![Your PC plays anything. The sound goes to earphones by Bluetooth, to phones and PCs on the same Wi-Fi, and to friends with a link](docs/how-it-works.svg)
 
 It works with almost any app that plays sound: films, YouTube, music, games, calls. Exceptions: apps set to their own output device, and a few that take over the sound card.
 
@@ -76,7 +80,7 @@ Press "Stop" or close the app to get your normal sound back. If the laptop is st
 - **The laptop's screen:** press "Show my screen on the phones". It is timed to match the sound. View only, one monitor at a time.
 - **Room code:** only devices with the 6-digit code can join. The QR code includes it. It changes each time the app is started.
 - **Another PC** can open the same page or run `bluesync-receiver.exe`.
-- **An Android phone as the source** (Android 10 or newer): in the app open "Play this phone's sound", press "Start from this phone" and enter its room code in the other phones' apps or PC receivers (not the browser page).
+- **An Android phone as the source** (Android 10 or newer): in the app open "Play this phone's sound", press "Start" and enter its room code in the other phones' apps or PC receivers (not the browser page).
 
 </details>
 
@@ -92,9 +96,9 @@ The connection is encrypted. Below the picture: next monitor, sound, and sending
 
 Install Tailscale on both and sign in to the same account.
 
-- **PC from a phone (Android or iPhone):** open "Share screen", tick "Let my paired phones use this PC" and scan the QR code. The first time, compare the number and press "Pair this phone" on the PC; later that phone connects without asking. One finger clicks and drags, hold for a right click, two fingers scroll or zoom. "Stop" on the PC switches the access off. The PC must be on, awake, unlocked and running BlueSync.
+- **PC from a phone (Android or iPhone):** open "Share screen", switch on "Let my paired phones use this PC" and scan the QR code. The first time, compare the number and press "Pair this phone" on the PC; later that phone connects without asking. One finger clicks and drags, hold for a right click, two fingers scroll or zoom. "Stop" on the PC switches the access off. The PC must be on, awake, unlocked and running BlueSync.
 - **Shared folder:** with that switch on, press "Share a folder" and choose one. On a paired phone, tablet or PC open the address shown, or "Open the shared folder" on the control page. Devices can open, save and add files (up to 4 GB each), but not change or delete any, and they see nothing outside the folder. It also works while the PC is locked, but not while it is off or asleep.
-- **Android phone from the PC:** in the Android app enter the PC's address and press "Let the PC control this phone". Android asks every time before sharing; tapping and typing also needs "BlueSync: control from my PC" in its accessibility settings. Password fields cannot be typed into, and banking apps may show black.
+- **Android phone from the PC:** in the Android app open "My PC from anywhere", enter the PC's address and press "Let the PC control this phone". Android asks every time before sharing; tapping and typing also needs "BlueSync: control from my PC" in its accessibility settings. Password fields cannot be typed into, and banking apps may show black.
 
 </details>
 

@@ -125,10 +125,6 @@ component Heading inherits Text {
     wrap: word-wrap;
 }
 
-component Row inherits HorizontalLayout {
-    alignment: start;
-    spacing: 12px;
-}
 
 component Line inherits Rectangle {
     height: 1px;
@@ -172,18 +168,26 @@ component Btn inherits Rectangle {
     in property <string> label: text;
     in property <Look> look: Look.line;
     in property <bool> enabled: true;
-    in property <length> size: 15px;
+    in property <length> size: tight ? 14px : 15px;
+    // Less room around the words, for rows.
+    in property <bool> tight;
+    // Chosen, of a few that belong together.
+    in property <bool> pressed;
+    // A small line below the words.
+    in property <string> more;
+    // Drawn before the words: 1 play, 2 stop.
+    in property <int> sign;
     callback clicked();
 
-    property <bool> over: enabled && (touch.has-hover || touch.pressed);
+    property <bool> over: enabled && (touch.has-hover || touch.pressed || pressed);
 
-    min-height: 44px;
+    min-height: more != "" ? 60px : tight ? 42px : 44px;
     min-width: 44px;
     horizontal-stretch: 0;
     vertical-stretch: 0;
     border-radius: 10px;
     border-width: look == Look.bare || look == Look.gold ? 0px : 1.5px;
-    border-color: look == Look.glass ? Theme.edge : Theme.ctl;
+    border-color: look == Look.glass ? Theme.edge : pressed ? Theme.ok : Theme.ctl;
     background: look == Look.gold ? (over ? #ffd069 : Theme.gold) : look == Look.glass ? (over ? Theme.glass : #2b615600) : over ? Theme.soft : Theme.soft.transparentize(1);
     animate background { duration: Motion.hover; easing: ease-out; }
     transform-scale: touch.pressed && Motion.on ? 0.97 : 1;
@@ -212,16 +216,32 @@ component Btn inherits Rectangle {
         clicked => { root.clicked(); }
     }
     HorizontalLayout {
-        padding-left: look == Look.bare ? 8px : 18px;
+        padding-left: look == Look.bare ? 8px : tight ? 12px : 18px;
         padding-right: self.padding-left;
-        Text {
-            text: root.text;
-            color: look == Look.gold ? Theme.ink : look == Look.glass ? white : Theme.text;
-            font-size: size;
-            font-weight: 600;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-            accessible-role: none;
+        spacing: 8px;
+        alignment: center;
+        if sign != 0: VerticalLayout {
+            alignment: center;
+            Path {
+                width: 16px;
+                height: 16px;
+                viewbox-width: 16;
+                viewbox-height: 16;
+                fill: Theme.ink;
+                commands: sign == 1 ? "M2 0.5v15l12.5-7.5z" : "M3 1h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2z";
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            Text {
+                text: root.text;
+                color: look == Look.gold ? Theme.ink : look == Look.glass ? white : Theme.text;
+                font-size: size;
+                font-weight: 600;
+                horizontal-alignment: center;
+                accessible-role: none;
+            }
+            if more != "": Dim { text: more; horizontal-alignment: center; accessible-role: none; }
         }
     }
     if keys.has-focus: Ring { radius: root.border-radius; }
@@ -231,9 +251,11 @@ component Link inherits Rectangle {
     in property <string> text;
     in property <string> label: text;
     in property <bool> pine;
+    // The sign for settings before the words.
+    in property <bool> sliders;
     callback clicked();
 
-    min-height: 44px;
+    min-height: 42px;
     horizontal-stretch: 0;
     vertical-stretch: 0;
     accessible-role: button;
@@ -256,6 +278,19 @@ component Link inherits Rectangle {
     HorizontalLayout {
         padding-left: 6px;
         padding-right: 6px;
+        spacing: 6px;
+        if sliders: VerticalLayout {
+            alignment: center;
+            Path {
+                width: 20px;
+                height: 20px;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                stroke: t.color;
+                stroke-width: 1.7px;
+                commands: "M4 7h9.8M18.2 7h1.8M4 17h1.8M10.2 17h9.8M13.8 7a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0-4.4 0M5.8 17a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0-4.4 0";
+            }
+        }
         t := Text {
             text: root.text;
             color: pine ? Theme.mint : Theme.ok;
@@ -266,9 +301,9 @@ component Link inherits Rectangle {
         }
     }
     Rectangle {
-        x: 6px;
+        x: 6px + (sliders ? 26px : 0px);
         y: parent.height / 2 + 11px;
-        width: parent.width - 12px;
+        width: parent.width - 12px - (sliders ? 26px : 0px);
         height: touch.has-hover ? 3px : 1.5px;
         background: t.color;
     }
@@ -280,17 +315,18 @@ component Field inherits Rectangle {
     in property <string> label: hint;
     in property <bool> enabled: true;
     in-out property <string> text <=> edit.text;
+    in property <bool> bad;
     callback accepted(string);
     height: 44px;
-    border-radius: 6px;
-    border-width: 1.5px;
-    border-color: Theme.ctl;
+    border-radius: 10px;
+    border-width: bad ? 2px : 1.5px;
+    border-color: bad ? Theme.bad : Theme.ctl;
     background: Theme.card;
     edit := LineEdit {
-        x: 1.5px;
-        y: 1.5px;
-        width: parent.width - 3px;
-        height: parent.height - 3px;
+        x: 4px;
+        y: 3px;
+        width: parent.width - 8px;
+        height: parent.height - 6px;
         font-size: 15px;
         enabled: root.enabled;
         placeholder-text: hint;
@@ -303,13 +339,13 @@ component Toggle inherits Rectangle {
     in property <string> text;
     in-out property <bool> checked;
     in property <bool> enabled: true;
-    in property <bool> pine;
+    in property <string> more;
+    // `checked` shows what the app does: pressing only asks for a change.
+    in property <bool> live;
     callback toggled();
 
-    property <color> lit: pine ? Theme.leaf : Theme.ok;
-    property <color> edge: pine ? Theme.edge : Theme.ctl;
     function flip() {
-        checked = !checked;
+        if (!live) { checked = !checked; }
         toggled();
     }
 
@@ -342,15 +378,18 @@ component Toggle inherits Rectangle {
     }
     HorizontalLayout {
         spacing: 12px;
-        Text {
+        VerticalLayout {
             horizontal-stretch: 1;
-            text: root.text;
-            color: pine ? white : Theme.text;
-            font-size: 15px;
-            font-weight: 600;
-            wrap: word-wrap;
-            vertical-alignment: center;
-            accessible-role: none;
+            alignment: center;
+            Text {
+                text: root.text;
+                color: Theme.text;
+                font-size: 15px;
+                font-weight: 600;
+                wrap: word-wrap;
+                accessible-role: none;
+            }
+            if more != "": Dim { text: more; font-size: 14px; accessible-role: none; }
         }
         VerticalLayout {
             alignment: center;
@@ -359,8 +398,8 @@ component Toggle inherits Rectangle {
                 height: 26px;
                 border-radius: 13px;
                 border-width: 2px;
-                border-color: checked ? lit : edge;
-                background: checked ? lit : lit.transparentize(1);
+                border-color: checked ? Theme.ok : Theme.ctl;
+                background: checked ? Theme.ok : Theme.ok.transparentize(1);
                 animate background { duration: 160ms; easing: ease-out; }
                 Rectangle {
                     x: checked ? 32px : 6px;
@@ -368,7 +407,7 @@ component Toggle inherits Rectangle {
                     width: 8px;
                     height: 14px;
                     border-radius: 4px;
-                    background: checked ? (pine ? Theme.pine : Theme.panel) : edge;
+                    background: checked ? Theme.panel : Theme.ctl;
                 }
                 if keys.has-focus: Ring { radius: 13px; }
             }
@@ -477,6 +516,7 @@ component Fader inherits Rectangle {
     in property <Dev> dev;
     // Only then a playing device turns green.
     in property <bool> in-step;
+    property <length> corner: self.width < 50px ? 14px : 18px;
     callback set(float);
 
     function put(v: float) {
@@ -508,6 +548,7 @@ component Fader inherits Rectangle {
         opacity: up;
         // The bottom edge is hidden behind the line.
         Bar {
+            radius: corner;
             y: (1 - up) * 40px;
             height: parent.height + 3px;
             border-width: 1.5px;
@@ -515,6 +556,7 @@ component Fader inherits Rectangle {
             background: Theme.glass;
         }
         Bar {
+            radius: corner;
             y: parent.height - self.height + (1 - up) * 40px;
             height: root.height * dev.volume;
             background: dev.state == 3 && in-step ? Theme.leaf : Theme.mint;
@@ -619,7 +661,8 @@ component Status inherits HorizontalLayout {
             height: 10px;
             border-width: 2px;
             border-color: ink;
-            border-radius: state == 1 ? 5px : 3px;
+            border-radius: state == 1 ? 0px : 3px;
+            transform-rotation: state == 1 ? 45deg : 0deg;
             background: state == 3 ? ink : transparent;
         }
     }
@@ -628,15 +671,91 @@ component Status inherits HorizontalLayout {
         color: ink;
         font-size: 13px;
         font-weight: state == 1 || state == 3 ? 600 : 400;
+        horizontal-alignment: center;
         wrap: word-wrap;
         overflow: elide;
     }
 }
 
-// One device: its bar above the line, words and buttons below it.
-component Device inherits VerticalLayout {
+component Logo inherits Rectangle {
+    in property <color> ink: Theme.gold;
+    width: 35px;
+    height: 28px;
+    for h[i] in [9, 17, 24, 17, 9]: Rectangle {
+        x: root.width * i * 7.5 / 35;
+        width: root.width * 5 / 35;
+        height: root.height * h / 28;
+        border-radius: self.width / 2;
+        background: ink;
+    }
+}
+
+// A sign and a few words that are good to know.
+component Note inherits HorizontalLayout {
+    in property <string> text;
+    // It matters now.
+    in property <bool> hot;
+    // Something went wrong.
+    in property <bool> bad;
+    property <color> ink: bad ? Theme.bad : hot ? Theme.text : Theme.dim;
+    spacing: 8px;
+    VerticalLayout {
+        alignment: start;
+        padding-top: 1px;
+        Path {
+            width: 16px;
+            height: 16px;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            stroke: ink;
+            stroke-width: 1.4px;
+            commands: bad ? "M12 3 2.5 20h19zM12 10v4M12 17v0.4" : "M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 11v5M12 8v0.4";
+        }
+    }
+    Text {
+        horizontal-stretch: 1;
+        text: root.text;
+        color: ink;
+        font-size: bad ? 14px : 13px;
+        font-weight: hot || bad ? 600 : 400;
+        wrap: word-wrap;
+    }
+}
+
+component Upright inherits Rectangle {
+    width: 1px;
+    background: Theme.line;
+}
+
+// Less and more delay, with the number between.
+component Delay inherits HorizontalLayout {
     in property <Dev> dev;
     in property <bool> theater;
+    callback changed-to(float);
+    function nudge(by: float) {
+        changed-to(clamp(round(dev.delay) + by, theater ? -300 : 0, 500));
+    }
+    alignment: center;
+    Step { text: "−"; label: "Less delay on " + dev.name; step => { nudge(-5); } }
+    VerticalLayout {
+        width: 58px;
+        alignment: center;
+        Dim { text: "Delay"; font-size: 12px; horizontal-alignment: center; accessible-role: none; }
+        Text {
+            text: round(dev.delay) + " ms";
+            color: Theme.text;
+            font-size: 13px;
+            font-weight: 600;
+            horizontal-alignment: center;
+            accessible-label: "Delay of " + dev.name + ": " + round(dev.delay) + " ms";
+        }
+    }
+    Step { text: "+"; label: "More delay on " + dev.name; step => { nudge(5); } }
+}
+
+// Earphones: one device, its bar above the line, words and buttons below it.
+component Device inherits VerticalLayout {
+    in property <Dev> dev;
     in property <bool> running;
     in property <length> low;
     in property <length> lift;
@@ -645,16 +764,12 @@ component Device inherits VerticalLayout {
     callback delay-changed(float);
     callback volume-changed(float);
 
-    function nudge(by: float) {
-        delay-changed(clamp(round(dev.delay) + by, theater ? -300 : 0, 500));
-    }
-
     Text {
         height: 30px;
-        text: dev.on ? round(dev.volume * 100) + " %" : "Off";
-        color: dev.on ? white : #a9c0b8;
-        font-size: 15px;
-        font-weight: 600;
+        text: dev.on && dev.state != 1 ? round(dev.volume * 100) + " %" : "";
+        color: white;
+        font-size: 18px;
+        font-weight: 700;
         horizontal-alignment: center;
         vertical-alignment: top;
         accessible-role: none;
@@ -676,46 +791,30 @@ component Device inherits VerticalLayout {
     }
     VerticalLayout {
         height: low;
-        padding: 6px;
         padding-top: 12px;
         spacing: 5px;
         alignment: start;
         Text {
-            max-height: 40px;
             text: dev.name;
             color: Theme.text;
-            font-size: 15px;
+            font-size: 14px;
             font-weight: 600;
-            wrap: word-wrap;
             overflow: elide;
             horizontal-alignment: center;
         }
         HorizontalLayout {
             alignment: center;
             Status {
-                max-width: root.width - 12px;
+                max-width: root.width - 8px;
                 state: dev.on ? dev.state : 0;
-                text: dev.status != "" ? dev.status : dev.bluetooth ? "Bluetooth" : dev.on ? "Ready" : "Not used";
+                text: !dev.on ? "Left out" : !running ? "Ready" : dev.state == 3 && !in-step ? "Starting" : dev.status;
             }
         }
-        if dev.on: HorizontalLayout {
-            alignment: center;
-            Step { text: "−"; label: "Less delay on " + dev.name; step => { nudge(-5); } }
-            Text {
-                width: 58px;
-                text: round(dev.delay) + " ms";
-                color: Theme.text;
-                font-size: 13px;
-                font-weight: 600;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-                accessible-label: "Delay of " + dev.name + ": " + round(dev.delay) + " ms";
-            }
-            Step { text: "+"; label: "More delay on " + dev.name; step => { nudge(5); } }
-        }
+        Delay { dev: root.dev; changed-to(v) => { delay-changed(v); } }
         if !running: HorizontalLayout {
             alignment: center;
             Btn {
+                tight: true;
                 text: dev.on ? "Leave out" : "Use it";
                 label: self.text + ": " + dev.name;
                 clicked => { toggled(!dev.on); }
@@ -724,106 +823,176 @@ component Device inherits VerticalLayout {
     }
 }
 
-// While the test clicks play: two marks that come closer with each press of − or + and
-// join when the person hears one click. The app itself cannot know when that is.
-component Clicks inherits HorizontalLayout {
-    // Presses so far.
-    in property <int> presses;
-    callback finished();
-    property <bool> joined;
-    property <length> gap: joined ? 0px : max(16px, 48px - presses * 8px);
-    animate gap { duration: 180ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
-    spacing: 16px;
-    alignment: start;
-    Timer {
-        interval: 700ms;
-        running: joined;
-        triggered => { finished(); }
-    }
-    Rectangle {
-        width: 116px;
-        height: 44px;
-        clip: true;
-        accessible-role: none;
-        for side in [-1, 1]: Bar {
-            radius: 6px;
-            x: parent.width / 2 - 8px + side * gap;
-            y: 6px;
-            width: 16px;
-            height: 36px;
-            background: side < 0 ? Theme.mint : Theme.leaf;
-        }
-        Rectangle { y: parent.height - 2px; height: 2px; background: Theme.edge; }
-    }
-    Mint { text: "Listen to all devices. Press − or + below one until the clicks are one."; vertical-alignment: center; }
-    Btn { text: "I hear one click"; look: Look.glass; enabled: !joined; clicked => { joined = true; } }
-}
-
-// A phone that plays along, or the place where the next one goes. Its volume is its own.
-component Phone inherits VerticalLayout {
+// A place where a device or phone can go.
+component Free inherits VerticalLayout {
     in property <string> name;
+    in property <string> status;
     in property <length> low;
-    in property <length> lift;
-    // 0 to 1 while a phone leaves; only at the end of the row.
-    in property <float> gone: 1;
-    width: 104px;
     Rectangle { height: 30px; }
     HorizontalLayout {
         vertical-stretch: 1;
         alignment: center;
         Rectangle {
-            width: 44px;
+            width: 56px;
             min-height: 60px;
             clip: true;
-            Enter {
-                from: 28px;
-                time: 320ms;
-                opacity: self.shown;
-                y: (1 - self.shown) * self.from - lift;
-                height: parent.height;
-                if name == "": Dashed {
-                    y: parent.height * 0.3;
-                    width: 44px;
-                    height: parent.height * 0.7;
-                    ink: Theme.edge;
-                }
-                if name != "": Bar {
-                    radius: 14px;
-                    y: parent.height * 0.3;
-                    height: parent.height * 0.7;
-                    background: Theme.leaf;
-                }
-                // A phone has just left: its bar sinks below the line.
-                if gone < 1: Bar {
-                    radius: 14px;
-                    y: parent.height * 0.3 + gone * 40px;
-                    height: parent.height * 0.7;
-                    background: Theme.leaf;
-                    opacity: 1 - gone;
-                }
-            }
+            Dashed { ink: Theme.edge; }
         }
     }
     VerticalLayout {
         height: low;
-        padding: 6px;
         padding-top: 12px;
         spacing: 5px;
         alignment: start;
-        Text {
-            max-height: 40px;
-            text: name == "" ? "Next phone" : name;
-            color: name == "" ? Theme.dim : Theme.text;
-            font-size: 15px;
-            font-weight: name == "" ? 400 : 600;
-            wrap: word-wrap;
-            overflow: elide;
-            horizontal-alignment: center;
+        if name != "": Text { text: name; color: Theme.text; font-size: 14px; font-weight: 600; horizontal-alignment: center; }
+        HorizontalLayout { alignment: center; Status { text: status; } }
+    }
+}
+
+// Theater: a phone, a device of this PC, or a free place. More about it shows when it is pressed.
+component Place inherits VerticalLayout {
+    in property <string> name;
+    in property <string> status;
+    in property <int> state;
+    in property <bool> chosen;
+    in property <bool> free;
+    in property <length> lift;
+    // 0 to 1 while a phone leaves; only at the first free place.
+    in property <float> gone: 1;
+    // One of this PC's own devices: it has a volume.
+    in property <bool> own;
+    in property <Dev> dev;
+    in property <bool> in-step;
+    callback clicked();
+    callback volume-changed(float);
+
+    Text {
+        height: 23px;
+        text: own && dev.on && dev.state != 1 ? round(dev.volume * 100) + " %" : "";
+        color: white;
+        font-size: 14px;
+        font-weight: 700;
+        horizontal-alignment: center;
+        vertical-alignment: top;
+        accessible-role: none;
+    }
+    HorizontalLayout {
+        vertical-stretch: 1;
+        alignment: center;
+        Rectangle {
+            width: 44px;
+            min-height: 40px;
+            clip: !own;
+            if own: Fader {
+                width: 44px;
+                y: -lift;
+                height: parent.height;
+                dev: root.dev;
+                in-step: root.in-step;
+                set(v) => { volume-changed(v); }
+            }
+            if !own && state != 3: Dashed { ink: Theme.edge; }
+            if !own && state == 3: Enter {
+                from: 28px;
+                time: Motion.join;
+                opacity: self.shown;
+                y: (1 - self.shown) * self.from - lift;
+                height: parent.height;
+                Bar { radius: 14px; y: 0; height: parent.height + 4px; background: Theme.leaf; }
+            }
+            // A phone has just left: its bar sinks below the line.
+            if gone < 1: Bar {
+                radius: 14px;
+                y: gone * 40px;
+                height: parent.height;
+                background: Theme.leaf;
+                opacity: 1 - gone;
+            }
         }
-        if name != "": HorizontalLayout {
+    }
+    Rectangle {
+        height: 64px;
+        accessible-role: button;
+        accessible-enabled: !free;
+        accessible-label: name + ", " + status;
+        accessible-checkable: !free;
+        accessible-checked: chosen;
+        accessible-action-default => { if (!free) { root.clicked(); } }
+        Rectangle {
+            x: 2px;
+            y: 3px;
+            width: parent.width - 4px;
+            height: 58px;
+            border-radius: 4px;
+            background: touch.has-hover ? Theme.soft : Theme.soft.transparentize(1);
+        }
+        if chosen: Rectangle { x: 2px; y: 57px; width: parent.width - 4px; height: 4px; border-radius: 2px; background: Theme.ok; }
+        keys := FocusScope {
+            enabled: !free;
+            focus-on-click: false;
+            key-pressed(e) => {
+                if (e.text == " " || e.text == Key.Return) {
+                    root.clicked();
+                    return accept;
+                }
+                reject
+            }
+        }
+        touch := TouchArea { enabled: !free; mouse-cursor: pointer; clicked => { root.clicked(); } }
+        VerticalLayout {
+            padding: 4px;
             alignment: center;
-            Status { state: 3; text: "Connected"; }
+            spacing: 1px;
+            Text {
+                text: name;
+                color: Theme.text;
+                font-size: 13px;
+                font-weight: 600;
+                overflow: elide;
+                horizontal-alignment: center;
+                accessible-role: none;
+            }
+            HorizontalLayout { alignment: center; Status { state: root.state; text: status; } }
         }
+        if keys.has-focus: Ring { radius: 4px; width: parent.width - 8px; height: parent.height - 8px; }
+    }
+}
+
+// While the test clicks play: two marks that come closer with each press of − or + and
+// join when the person hears one click. The app itself cannot know when that is.
+component Clicks inherits Rectangle {
+    // Presses so far.
+    in property <int> presses;
+    callback finished();
+    property <bool> joined;
+    property <length> gap: joined ? 0px : max(8px, 30px - presses * 6px);
+    animate gap { duration: 180ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    border-radius: 10px;
+    background: Theme.soft;
+    Timer {
+        interval: 900ms;
+        running: joined;
+        triggered => { finished(); }
+    }
+    VerticalLayout {
+        padding: 10px;
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 8px;
+        Text { text: "Change the delay with − and + until you hear one click."; color: Theme.text; font-size: 13px; wrap: word-wrap; }
+        Rectangle {
+            height: 34px;
+            for side in [-1, 1]: Bar {
+                radius: 5px;
+                x: parent.width / 2 - 6px + side * gap;
+                y: 2px;
+                width: 12px;
+                height: 30px;
+                background: side < 0 ? Theme.ctl : Theme.ok;
+            }
+            Rectangle { y: parent.height - 2px; height: 2px; background: Theme.ctl; }
+        }
+        Btn { tight: true; text: joined ? "Good, one click" : "I hear one click"; clicked => { joined = true; } }
     }
 }
 
@@ -857,10 +1026,12 @@ component Chat inherits VerticalLayout {
     in property <string> empty;
     in property <string> hint;
     in property <bool> enabled: true;
+    // Without bubbles.
+    in property <bool> plain;
     callback say(string);
 
-    spacing: 10px;
-    if lines.length == 0: Dim { text: empty; }
+    spacing: 8px;
+    if lines.length == 0: Label { text: empty; color: Theme.dim; }
     ScrollView {
         vertical-stretch: 1;
         min-height: 40px;
@@ -871,23 +1042,30 @@ component Chat inherits VerticalLayout {
             padding-right: 12px;
             for c in lines: Enter {
                 opacity: self.shown;
-                HorizontalLayout {
-                alignment: c.who == me ? end : start;
-                padding-left: c.who == me ? 40px : 0px;
-                padding-right: c.who == me ? 0px : 40px;
-                Rectangle {
-                    background: c.who == me ? Theme.soft : Theme.card;
-                    border-radius: 12px;
-                    border-width: 1px;
-                    border-color: Theme.line;
-                    VerticalLayout {
-                        padding: 7px;
-                        padding-left: 12px;
-                        padding-right: 12px;
-                        if c.who != me: Text { text: c.who; color: Theme.text; font-size: 13px; font-weight: 700; }
-                        Label { text: c.text; min-width: 0px; overflow: elide; }
+                VerticalLayout {
+                    if plain: HorizontalLayout {
+                        spacing: 8px;
+                        Dim { text: c.who; font-weight: 700; wrap: no-wrap; vertical-alignment: top; }
+                        Text { text: c.text; horizontal-stretch: 1; color: Theme.text; font-size: 14px; wrap: word-wrap; }
                     }
-                }
+                    if !plain: HorizontalLayout {
+                    alignment: c.who == me ? end : start;
+                    padding-left: c.who == me ? 40px : 0px;
+                    padding-right: c.who == me ? 0px : 40px;
+                    Rectangle {
+                        background: c.who == me ? Theme.soft : Theme.card;
+                        border-radius: 12px;
+                        border-width: 1px;
+                        border-color: Theme.line;
+                        VerticalLayout {
+                            padding: 7px;
+                            padding-left: 12px;
+                            padding-right: 12px;
+                            Dim { text: c.who == me ? "You" : c.who; font-weight: 700; }
+                            Label { text: c.text; font-size: 14px; min-width: 0px; overflow: elide; }
+                        }
+                    }
+                    }
                 }
             }
         }
@@ -910,18 +1088,31 @@ export component Toast inherits Window {
     icon: @image-url("../assets/icon.png");
     always-on-top: true;
     no-frame: true;
-    width: 420px;
-    background: Theme.pine;
+    width: 360px;
+    background: Theme.card;
     in property <string> text;
     callback dismiss();
+    callback reply();
+    Rectangle { border-width: 1px; border-color: Theme.line; }
     VerticalLayout {
-        padding: 18px;
-        spacing: 12px;
-        Mint { text: "BlueSync message"; font-size: 14px; }
-        Label { text: root.text; font-size: 19px; color: white; }
+        padding: 16px;
+        padding-top: 14px;
+        padding-bottom: 14px;
+        spacing: 10px;
         HorizontalLayout {
-            alignment: end;
-            Btn { text: "OK"; look: Look.gold; clicked => { dismiss(); } }
+            spacing: 10px;
+            alignment: start;
+            VerticalLayout {
+                alignment: center;
+                Logo { ink: Theme.ok; width: 24px; height: 19px; }
+            }
+            Label { text: "New message"; font-weight: 700; }
+        }
+        Label { text: root.text; font-size: 17px; }
+        HorizontalLayout {
+            spacing: 8px;
+            Btn { horizontal-stretch: 1; tight: true; text: "Reply"; label: "Reply in BlueSync"; clicked => { reply(); } }
+            Btn { horizontal-stretch: 1; tight: true; text: "Close"; clicked => { dismiss(); } }
         }
     }
 }
@@ -948,8 +1139,8 @@ export component AskWindow inherits Window {
     title: "BlueSync: allow access?";
     icon: @image-url("../assets/icon.png");
     always-on-top: true;
-    width: 500px;
-    background: Theme.panel;
+    width: 460px;
+    background: Theme.card;
     in property <string> who;
     in property <bool> wants-control;
     // Not empty: a phone wants to be paired, and shows this number.
@@ -966,27 +1157,33 @@ export component AskWindow inherits Window {
     }
     VerticalLayout {
         opacity: shown;
-        padding: 20px;
+        padding: 24px;
         spacing: 14px;
         Label {
-            text: who + (number != "" ? " wants to be paired with this PC." : wants-control ? " wants to see your screen and use your mouse and keyboard." : " wants to see your screen.");
-            font-size: 20px;
+            text: who + (number != "" ? " wants to be paired with this PC" : wants-control ? " wants to use this PC" : " wants to see your screen");
+            font-size: 22px;
             font-weight: 600;
         }
-        if number != "": Text {
-            text: number;
-            color: Theme.text;
-            font-size: 28px;
-            font-weight: 700;
-        }
-        if number != "": Dim { text: "Allow it only if your phone shows this number now. It can then see and use this PC from anywhere, without asking again, while access is switched on."; }
-        if number == "": Dim { text: "They will see everything on the main screen, including messages and passwords you show. Allow only someone you know. If a caller you don't know told you to do this, it is a scam."; }
-        HorizontalLayout {
+        Label { text: number != "" ? "Allow it only if your phone shows this number now:" : "Nothing is shown yet. You decide."; }
+        if number != "": Text { text: number; color: Theme.text; font-size: 28px; font-weight: 700; letter-spacing: 2px; }
+        VerticalLayout {
             spacing: 8px;
-            alignment: end;
-            no := Btn { text: "Don't allow"; clicked => { deny(); } }
-            if number == "": Btn { text: "Only let them see"; clicked => { see(); } }
-            if wants-control: Btn { text: number != "" ? "Pair this phone" : "See and control"; clicked => { control(); } }
+            // All alike: no answer is pushed.
+            no := Btn { text: "Don't allow"; more: number != "" ? "It gets no access." : "They see nothing."; clicked => { deny(); } }
+            if number == "": Btn { text: "Only let them see"; more: "They see your screen. They cannot touch anything."; clicked => { see(); } }
+            if wants-control: Btn {
+                text: number != "" ? "Pair this phone" : "See and control";
+                more: number != "" ? "It can use this PC from anywhere, without asking again." : "They see your screen and use your mouse and keyboard.";
+                clicked => { control(); }
+            }
+        }
+        Rectangle {
+            border-radius: 10px;
+            background: Theme.soft;
+            HorizontalLayout {
+                padding: 12px;
+                Note { hot: true; text: "Did a stranger call or write to you about this? It can be a scam. Press \"Don't allow\"."; }
+            }
         }
     }
 }
@@ -997,25 +1194,37 @@ export component ShareBar inherits Window {
     icon: @image-url("../assets/icon.png");
     always-on-top: true;
     no-frame: true;
-    width: 420px;
-    background: Theme.panel;
+    width: 400px;
+    background: Theme.deep;
     in property <string> text;
     callback stop();
-    Rectangle { border-width: 3px; border-color: Theme.bad; }
+    Rectangle { border-width: 1.5px; border-color: Theme.edge; }
     HorizontalLayout {
-        padding: 10px;
-        padding-left: 14px;
+        padding: 7px;
+        padding-left: 16px;
         spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            Path {
+                width: 20px;
+                height: 20px;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                stroke: white;
+                stroke-width: 1.7px;
+                commands: "M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12zM9.2 12a2.8 2.8 0 1 0 5.6 0a2.8 2.8 0 1 0-5.6 0";
+            }
+        }
         Text {
             horizontal-stretch: 1;
             text: root.text;
-            color: Theme.text;
-            font-size: 14px;
+            color: white;
+            font-size: 15px;
             font-weight: 600;
             wrap: word-wrap;
             vertical-alignment: center;
         }
-        Btn { text: "Stop"; look: Look.gold; clicked => { stop(); } }
+        Btn { text: "Stop"; look: Look.gold; tight: true; clicked => { stop(); } }
     }
 }
 
@@ -1028,9 +1237,9 @@ export component ViewerWindow inherits Window {
     title: name + (control || phone ? "" : " (view only)");
     preferred-width: 1280px;
     preferred-height: 720px;
-    min-width: 320px;
+    min-width: phone ? 320px : 860px;
     min-height: 200px;
-    background: black;
+    background: Theme.ink;
     callback moved(float, float);
     callback button(int, bool);
     callback wheel(float, float);
@@ -1045,12 +1254,50 @@ export component ViewerWindow inherits Window {
     callback set-sound(bool);
     callback get-clipboard();
     callback send-clipboard();
+    callback toggle-full-screen();
+    callback leave();
 
     property <bool> sound;
     property <float> ratio: picture.height > 0 ? picture.width / picture.height : 1;
 
-    if picture.width == 0: Text { text: "Waiting for the picture…"; color: white; }
+    if picture.width == 0: VerticalLayout {
+        alignment: center;
+        spacing: 12px;
+        Title { text: "Asking the owner…"; font-size: 20px; horizontal-alignment: center; }
+        Mint { text: phone ? "The picture shows here next." : "They have to say yes on their PC first."; color: #a9c0b8; horizontal-alignment: center; }
+    }
     VerticalLayout {
+    if !phone: Rectangle {
+        height: 56px;
+        background: Theme.deep;
+        HorizontalLayout {
+            padding: 7px;
+            padding-left: 18px;
+            spacing: 8px;
+            Label { text: name; color: white; font-weight: 700; vertical-alignment: center; wrap: no-wrap; }
+            VerticalLayout {
+                alignment: center;
+                Status { pine: true; state: picture.width > 0 ? 3 : 0; text: picture.width == 0 ? "Waiting" : control ? "You can see and control" : "You can see"; }
+            }
+            Text { horizontal-stretch: 1; text: note; color: white; vertical-alignment: center; overflow: elide; }
+            if picture.width > 0: HorizontalLayout {
+                spacing: 8px;
+                if control: Btn { text: "Get copied"; label: "Get what is copied there"; look: Look.glass; tight: true; clicked => { get-clipboard(); keys.focus(); } }
+                if control: Btn { text: "Send copied"; label: "Send what is copied here"; look: Look.glass; tight: true; clicked => { send-clipboard(); keys.focus(); } }
+                Btn {
+                    text: "Sound";
+                    look: sound ? Look.gold : Look.glass;
+                    tight: true;
+                    accessible-checkable: true;
+                    accessible-checked: sound;
+                    clicked => { sound = !sound; set-sound(sound); keys.focus(); }
+                }
+                Btn { text: "Next monitor"; look: Look.glass; tight: true; clicked => { next-monitor(); keys.focus(); } }
+                Btn { text: "Full screen"; look: Look.glass; tight: true; clicked => { toggle-full-screen(); keys.focus(); } }
+            }
+            Btn { text: "Leave"; look: Look.glass; tight: true; clicked => { leave(); } }
+        }
+    }
     keys := FocusScope {
         vertical-stretch: 1;
         changed has-focus => { if (!self.has-focus) { released-all(); } }
@@ -1081,27 +1328,6 @@ export component ViewerWindow inherits Window {
                 }
                 scroll-event(e) => { wheel(e.delta-x / 1px, e.delta-y / 1px); accept }
             }
-        }
-    }
-    if !phone && picture.width > 0: HorizontalLayout {
-        padding: 6px;
-        spacing: 8px;
-        Btn { text: "Next monitor"; look: Look.glass; clicked => { next-monitor(); keys.focus(); } }
-        Btn {
-            text: "Sound";
-            look: sound ? Look.gold : Look.glass;
-            accessible-checkable: true;
-            accessible-checked: sound;
-            clicked => { sound = !sound; set-sound(sound); keys.focus(); }
-        }
-        if control: Btn { text: "Get what is copied there"; look: Look.glass; clicked => { get-clipboard(); keys.focus(); } }
-        if control: Btn { text: "Send what is copied here"; look: Look.glass; clicked => { send-clipboard(); keys.focus(); } }
-        Text {
-            horizontal-stretch: 1;
-            text: note;
-            color: #eef0f5;
-            vertical-alignment: center;
-            overflow: elide;
         }
     }
     if phone: HorizontalLayout {
@@ -1196,6 +1422,7 @@ struct GuideStep {
 }
 
 component Guide inherits VerticalLayout {
+    callback go();
     in property <int> topic;
     // Width of one step.
     in property <length> step;
@@ -1231,8 +1458,10 @@ component Guide inherits VerticalLayout {
     changed moving => { if (!moving) { Loop.t = -1; } }
     init => { Loop.t = moving ? 0 : -1; }
 
+    padding-top: 4px;
+    padding-bottom: 20px;
     HorizontalLayout {
-        spacing: 24px;
+        spacing: 20px;
         for s[i] in steps: Enter {
             width: step;
             wait: i * 140ms;
@@ -1246,21 +1475,66 @@ component Guide inherits VerticalLayout {
             }
         }
     }
-    Dim {
-        text: topic == 0 ? "Good to know: more than 3 devices can crackle on some laptops. Video runs 0.1 to 0.3 seconds ahead of the sound."
-            : topic == 1 ? "Good to know: in a browser, keep the page open and the screen on; the Android app also plays with the screen off. The laptop's own speakers need the free VB-CABLE. Video runs 0.25 seconds or more ahead of the sound. The sound is not encrypted, so use a Wi-Fi you trust."
-            : topic == 2 ? "Good to know: everything this PC plays is sent, calls too. Up to 30 guests, about 170 MB an hour each. A phone with Android 10 or newer can host up to 10 guests, sound only, about 6 seconds later."
-            : "Good to know: from another network it needs the free Tailscale on both devices. iPhones can control this PC but cannot be controlled.";
+    HorizontalLayout {
+        padding-top: 4px;
+        spacing: 24px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 4px;
+            Text { text: "Good to know"; color: Theme.text; font-size: 16px; font-weight: 600; }
+            for l in topic == 0 ? ["More than 3 devices can crackle on some laptops.", "Video runs 0.1 to 0.3 s ahead of the sound."]
+                : topic == 1 ? ["In a browser, keep the page open and the screen on. The Android app also plays with the screen off.", "The laptop's own speakers need the free VB-CABLE.", "Video runs 0.25 s or more ahead of the sound.", "It is not encrypted. Use a Wi-Fi you trust."]
+                : topic == 2 ? ["Everything the PC plays is sent, calls too.", "Up to 30 guests, about 170 MB an hour each.", "An Android 10+ phone can host up to 10 guests, sound only, about 6 s later."]
+                : ["From another network it needs the free Tailscale on both devices.", "iPhones can control the PC but cannot be controlled."]: HorizontalLayout {
+                spacing: 10px;
+                Dim { text: "–"; font-size: 15px; vertical-alignment: top; accessible-role: none; }
+                Dim { text: l; font-size: 15px; horizontal-stretch: 1; }
+            }
+        }
+        VerticalLayout {
+            alignment: end;
+            Btn { text: "Go to " + ["Earphones", "Theater", "Online room", "Share screen"][topic]; clicked => { go(); } }
+        }
     }
 }
 
-component Fact inherits VerticalLayout {
+// One thing that is happening now, on Home.
+component Now inherits HorizontalLayout {
     in property <string> title;
     in property <string> text;
-    alignment: start;
-    spacing: 2px;
-    Label { text: title; font-weight: 600; }
-    Dim { text: root.text; font-size: 14px; }
+    in property <bool> bad;
+    in property <string> act;
+    in property <bool> first;
+    // Three or more things at once: only the headline.
+    in property <bool> brief;
+    in property <bool> enabled: true;
+    callback clicked();
+    horizontal-stretch: 1;
+    preferred-width: 0px;
+    spacing: 20px;
+    if bad: VerticalLayout {
+        alignment: center;
+        Path {
+            width: 32px;
+            height: 32px;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            stroke: Theme.lost;
+            stroke-width: 2.6px;
+            commands: "M12 3 2.5 20h19zM12 10v4M12 17v0.4";
+        }
+    }
+    @children
+    VerticalLayout {
+        horizontal-stretch: 1;
+        alignment: center;
+        Title { text: root.title; font-size: brief ? 16px : 22px; }
+        if !brief: Label { text: root.text; color: #a9c0b8; }
+    }
+    if act != "": VerticalLayout {
+        alignment: center;
+        Btn { min-width: self.preferred-width; text: act; look: first ? Look.gold : Look.glass; enabled: root.enabled; clicked => { root.clicked(); } }
+    }
 }
 
 component Home inherits Rectangle {
@@ -1268,7 +1542,10 @@ component Home inherits Rectangle {
     in property <bool> theater;
     in property <bool> busy;
     in property <int> chosen;
+    in property <string> chosen-names;
+    in property <string> lost;
     in property <int> phones;
+    in property <string> room-code;
     in property <[Dev]> devices;
     in property <int> source-index;
     in property <length> lift;
@@ -1279,9 +1556,16 @@ component Home inherits Rectangle {
     callback start-stop();
     callback open(int, bool);
     callback open-link(string);
+    callback open-bluetooth();
 
-    property <length> side: 28px;
-    property <length> column: (root.width - 2 * side - 72px) / 4;
+    property <length> side: 32px;
+    property <length> column: (root.width - 2 * side - 84px) / 4;
+    property <bool> ready: !running && (theater || chosen > 0);
+    property <bool> shared: ShareUi.sharing && ShareUi.code == "";
+    property <bool> helping: ShareUi.sharing || ShareUi.viewing || ShareUi.access;
+    property <bool> brief: (running || ready || error != "") && RoomUi.open && helping;
+    // Nothing to stop, start or see: then the first choice is the gold one.
+    property <bool> fresh: !running && !ready && error == "" && !RoomUi.open && !ShareUi.sharing && !ShareUi.viewing && !ShareUi.access;
     background: Theme.panel;
 
     Timer {
@@ -1289,7 +1573,7 @@ component Home inherits Rectangle {
         running: Nav.scroll;
         triggered => {
             Nav.scroll = false;
-            scroll.content-y = -clamp(guides.y + rest.y, 0px, max(0px, scroll.content-height - scroll.visible-height));
+            scroll.content-y = -clamp(how.y + 72px + max(0, Nav.guide) * 53px, 0px, max(0px, scroll.content-height - scroll.visible-height));
         }
     }
 
@@ -1297,331 +1581,427 @@ component Home inherits Rectangle {
         VerticalLayout {
             alignment: start;
             Rectangle {
-                background: Theme.pine;
-                VerticalLayout {
+                background: Theme.deep;
+                min-height: 104px;
+                HorizontalLayout {
                     padding-left: side;
                     padding-right: side;
-                    padding-top: 14px;
-                    spacing: 14px;
-                    HorizontalLayout {
-                        spacing: 20px;
-                        VerticalLayout {
-                            horizontal-stretch: 1;
-                            alignment: center;
-                            spacing: 4px;
-                            Title {
-                                text: error != "" ? "Something is wrong"
-                                    : !running ? "Nothing is playing"
-                                    : !theater ? "Playing on " + chosen + (chosen == 1 ? " device" : " devices")
-                                    : phones == 0 ? "Waiting for the first phone"
-                                    : phones == 1 ? "1 phone plays along" : phones + " phones play along";
-                            }
-                            if error != "": Text { text: error; color: Theme.lost; font-size: 15px; font-weight: 600; wrap: word-wrap; }
-                            if error == "" && message != "": Mint { text: message; }
-                            if error == "" && message == "": Mint {
-                                text: running ? "BlueSync looks after this laptop's speakers until you press Stop."
-                                    : theater ? "Start opens Theater: phones on your Wi-Fi can join."
-                                    : chosen == 0 ? "Choose what you want to do."
-                                    : "Start plays this PC's sound on " + chosen + (chosen == 1 ? " device." : " devices.");
-                            }
-                        }
-                        if running && !theater: HorizontalLayout {
-                            spacing: 6px;
-                            for d[i] in devices: Rectangle {
-                                visible: d.on && i != source-index;
-                                width: self.visible ? 16px : 0px;
-                                Bar {
-                                    radius: 6px;
-                                    y: parent.height - self.height - lift;
-                                    height: 14px + (parent.height - 20px) * d.volume;
-                                    background: d.state == 3 && in-step ? Theme.leaf : d.state == 1 ? Theme.glass : Theme.mint;
-                                }
-                            }
-                        }
-                        VerticalLayout {
-                            alignment: center;
-                            Row {
-                                if running || error != "": Btn {
-                                    text: theater ? "Open Theater" : "Open Earphones";
-                                    look: Look.glass;
-                                    clicked => { open(0, theater); }
-                                }
-                                Btn {
-                                    width: 132px;
-                                    height: 56px;
-                                    size: 18px;
-                                    text: running ? "Stop" : "Start";
-                                    look: Look.gold;
-                                    enabled: !busy;
-                                    clicked => {
-                                        // Nothing chosen yet: there is something to do first.
-                                        if (!running && !theater && chosen == 0) { open(0, false); } else { start-stop(); }
+                    spacing: 32px;
+                    if error != "": Now { brief: root.brief; bad: true; title: "Something is wrong"; text: error; act: "See it"; first: true; clicked => { open(0, theater); } }
+                    if error == "" && running && lost != "": Now {
+                        brief: root.brief;
+                        bad: true;
+                        title: lost + " lost the connection";
+                        text: "It joins again by itself. Switch it on and keep it near the PC.";
+                        act: "Open Bluetooth";
+                        first: true;
+                        clicked => { open-bluetooth(); }
+                    }
+                    if error == "" && (running ? lost == "" : ready): Now {
+                        brief: root.brief;
+                        title: !running ? (theater ? "Theater is ready" : "Ready to play")
+                            : !theater ? chosen + (chosen == 1 ? " device is playing" : " devices are playing")
+                            : phones == 0 ? "Waiting for phones" : phones == 1 ? "1 phone is playing" : phones + " phones are playing";
+                        text: !running ? (theater ? "Phones on your Wi-Fi can join with a QR code." : chosen-names)
+                            : theater ? "Room code " + room-code : "Your laptop is silent. That is normal.";
+                        act: running ? "Stop" : "Start";
+                        first: true;
+                        enabled: !busy;
+                        clicked => { start-stop(); }
+                        if !theater && !brief: VerticalLayout {
+                            alignment: end;
+                            HorizontalLayout {
+                                height: 72px;
+                                spacing: 6px;
+                                for d[i] in devices: Rectangle {
+                                    visible: d.on && i != source-index;
+                                    width: self.visible ? 16px : 0px;
+                                    clip: true;
+                                    Bar { radius: 6px; y: 4px - lift; height: parent.height + 4px; background: Theme.glass; border-width: 1.5px; border-color: Theme.edge; }
+                                    Bar {
+                                        radius: 6px;
+                                        y: 4px + (parent.height - 4px) * (1 - d.volume) - lift;
+                                        height: parent.height + 4px;
+                                        visible: d.state != 1;
+                                        background: d.state == 3 && in-step ? Theme.leaf : Theme.mint;
                                     }
                                 }
                             }
                         }
                     }
-                    if RoomUi.open: HorizontalLayout {
-                        spacing: 12px;
-                        VerticalLayout { alignment: center; horizontal-stretch: 1; Status { pine: true; state: 3; text: "Your online room is open. Guests: " + RoomUi.guests.length; } }
-                        Btn { text: "Open Online room"; look: Look.glass; clicked => { open(1, theater); } }
+                    if RoomUi.open: Now {
+                        brief: root.brief;
+                        title: "Your room is open";
+                        text: RoomUi.link == "" ? "It is not ready yet." : (RoomUi.guests.length == 1 ? "1 guest is listening." : RoomUi.guests.length + " guests are listening.") + " Code " + RoomUi.code;
+                        act: "See the room";
+                        first: !running && !ready;
+                        clicked => { open(1, theater); }
                     }
-                    if ShareUi.sharing || ShareUi.viewing || ShareUi.access: HorizontalLayout {
-                        spacing: 12px;
-                        VerticalLayout {
-                            alignment: center;
-                            horizontal-stretch: 1;
-                            Status {
-                                pine: true;
-                                state: 3;
-                                text: ShareUi.sharing ? "Someone with the code can ask to see this screen." : ShareUi.viewing ? "You are connected to another PC." : "Your paired phones can use this PC.";
-                            }
-                        }
-                        Btn { text: "Open Share screen"; look: Look.glass; clicked => { open(2, theater); } }
+                    if helping: Now {
+                        brief: root.brief;
+                        title: shared ? ShareUi.host-status : ShareUi.sharing ? "Waiting for the other PC" : ShareUi.viewing ? "You are on another PC" : "Your phones can use this PC";
+                        text: shared ? "You said yes. You can stop at any time." : ShareUi.sharing ? "You are asked before they see anything." : ShareUi.viewing ? "Its owner can stop at any time." : "Only the phones you paired.";
+                        act: ShareUi.sharing ? "Stop" : "See it";
+                        first: !running && !ready && !RoomUi.open;
+                        clicked => { if (ShareUi.sharing) { ShareUi.stop-share(); } else { open(2, theater); } }
                     }
+                    if fresh: Now { title: "Nothing is playing"; text: "BlueSync plays one computer's sound on many devices, in one beat. Pick what you want to do."; }
+                }
+            }
+            Rectangle {
+                background: Theme.pine;
+                VerticalLayout {
+                    padding-left: side;
+                    padding-right: side;
+                    padding-top: 14px;
+                    spacing: 4px;
+                    Title { text: "What do you want to do?"; font-size: 20px; }
                     HorizontalLayout {
-                        spacing: 24px;
+                        height: 112px;
+                        spacing: 28px;
                         for scene in ["ear", "theater", "room", "share"]: VerticalLayout {
                             width: column;
                             alignment: end;
-                            Pic { width: min(column, 232px); scene: scene; }
+                            HorizontalLayout {
+                                alignment: center;
+                                Pic { width: min(column, 224px); scene: scene; }
+                            }
                         }
                     }
                 }
             }
-            rest := VerticalLayout {
-                padding: side;
-                padding-top: 12px;
-                spacing: 22px;
+            VerticalLayout {
+                padding-left: side;
+                padding-right: side;
+                padding-top: 14px;
+                padding-bottom: 16px;
+                spacing: 14px;
                 HorizontalLayout {
-                    spacing: 24px;
+                    spacing: 28px;
                     for c[i] in [
-                        { title: "Listen together on earphones", text: "Up to 5 Bluetooth devices. The laptop stays silent.", go: "Earphones", page: 0 },
-                        { title: "Turn phones into speakers", text: "Phones and PCs on the same Wi\u{2011}Fi scan a QR code. Nothing to install.", go: "Theater", page: 0 },
-                        { title: "Listen with friends anywhere", text: "They open a link, hear what you play, chat and ask for songs.", go: "Online room", page: 1 },
-                        { title: "Share a screen or help someone", text: "The owner always decides first.", go: "Share screen", page: 2 },
+                        { title: "Listen together on earphones", text: "Up to 5 Bluetooth devices. Your laptop stays silent.", go: "Choose earphones", page: 0 },
+                        { title: "Turn phones into speakers", text: "Phones and PCs on the same Wi\u{2011}Fi scan a QR code. Nothing to install.", go: "Use phones", page: 0 },
+                        { title: "Listen with friends anywhere", text: "They open a link, hear what you play, chat and ask for songs.", go: "Open a room", page: 1 },
+                        { title: "Share a screen or help someone", text: "The owner of the screen always decides first.", go: "Share my screen", page: 2 },
                     ]: VerticalLayout {
                         width: column;
                         spacing: 4px;
                         Text { text: c.title; color: Theme.text; font-size: 16px; font-weight: 600; wrap: word-wrap; }
-                        Dim { text: c.text; font-size: 14px; vertical-stretch: 1; }
-                        Row {
-                            spacing: 6px;
-                            Btn {
-                                text: c.go;
-                                label: "Open " + c.go;
-                                // Earphones and Theater cannot play at the same time.
-                                enabled: c.page != 0 || !running || theater == (i == 1);
-                                clicked => { open(c.page, i == 1 ? true : i == 0 ? false : theater); }
-                            }
+                        Dim { text: c.text; font-size: 14px; min-height: 57px; vertical-stretch: 1; }
+                        Btn {
+                            text: c.go;
+                            look: fresh && i == 0 ? Look.gold : Look.line;
+                            // Earphones and Theater cannot play at the same time.
+                            enabled: c.page != 0 || !running || theater == (i == 1);
+                            clicked => { open(c.page, i == 1 ? true : i == 0 ? false : theater); }
                         }
                     }
                 }
-                Line { }
                 HorizontalLayout {
                     spacing: 12px;
                     alignment: start;
                     Label { text: "Have a room code?"; font-weight: 600; vertical-alignment: center; }
                     join-code := Field {
-                        width: 220px;
-                        hint: "Room code (6 digits)";
+                        width: 150px;
+                        hint: "6 digits";
                         label: "Room code";
                         accepted(t) => { RoomUi.join(t); }
                     }
                     Btn { text: "Join"; label: "Join the room"; clicked => { RoomUi.join(join-code.text); } }
                     Label { text: RoomUi.note; vertical-alignment: center; }
                 }
-                guides := VerticalLayout {
-                    spacing: 12px;
-                    Heading { text: "How it works"; }
-                    Row {
-                        for t[i] in ["Earphones", "Theater", "Online room", "Share screen"]: Btn {
-                            text: t;
-                            label: "How it works: " + t;
-                            accessible-checkable: true;
-                            accessible-checked: Nav.guide == i;
-                            border-width: Nav.guide == i ? 3px : 1.5px;
-                            border-color: Nav.guide == i ? Theme.ok : Theme.ctl;
-                            clicked => { Nav.guide = Nav.guide == i ? -1 : i; }
+            }
+            Line { }
+            how := VerticalLayout {
+                padding-left: side;
+                padding-right: side;
+                padding-top: 20px;
+                padding-bottom: 28px;
+                Heading { text: "How it works"; height: 26px; }
+                Label { text: "Open a guide. It stays here when you need it again."; color: Theme.dim; height: 31px; vertical-alignment: top; }
+                for title[t] in ["Listen together on earphones", "Turn phones into speakers", "Listen with friends anywhere", "Share a screen or help someone"]: VerticalLayout {
+                    Line { }
+                    Rectangle {
+                        height: 52px;
+                        accessible-role: button;
+                        accessible-label: "How it works: " + title;
+                        accessible-expandable: true;
+                        accessible-expanded: Nav.guide == t;
+                        accessible-action-default => { self.flip(); }
+                        function flip() { Nav.guide = Nav.guide == t ? -1 : t; }
+                        keys := FocusScope {
+                            focus-on-click: false;
+                            key-pressed(e) => {
+                                if (e.text == " " || e.text == Key.Return) {
+                                    parent.flip();
+                                    return accept;
+                                }
+                                reject
+                            }
                         }
+                        touch := TouchArea { mouse-cursor: pointer; clicked => { parent.flip(); } }
+                        Rectangle { x: -6px; width: parent.width + 12px; border-radius: 8px; background: touch.has-hover ? Theme.soft : Theme.soft.transparentize(1); }
+                        HorizontalLayout {
+                            Text { text: title; color: Theme.text; font-size: 16px; font-weight: 600; vertical-alignment: center; accessible-role: none; horizontal-stretch: 1; }
+                            VerticalLayout {
+                                alignment: center;
+                                Path {
+                                    width: 20px;
+                                    height: 20px;
+                                    viewbox-width: 24;
+                                    viewbox-height: 24;
+                                    stroke: Theme.text;
+                                    stroke-width: 1.7px;
+                                    commands: Nav.guide == t ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6";
+                                }
+                            }
+                        }
+                        if keys.has-focus: Ring { radius: 8px; }
                     }
+                    if Nav.guide == t: Guide { topic: t; step: (root.width - 2 * side - 60px) / 4; go => { open(t < 2 ? 0 : t - 1, t == 1 ? true : t == 0 ? false : theater); } }
+                }
+            }
+            Rectangle {
+                background: Theme.pine;
+                HorizontalLayout {
+                    padding-left: side;
+                    padding-right: side;
+                    padding-top: 24px;
+                    spacing: 40px;
                     VerticalLayout {
-                        for t in [0, 1, 2, 3]: VerticalLayout {
-                            if Nav.guide == t: Guide { topic: t; step: root.column; }
+                        horizontal-stretch: 1;
+                        padding-bottom: 24px;
+                        spacing: 14px;
+                        Title { text: "Why BlueSync"; font-size: 20px; }
+                        for row in [["It works with almost any app.", "Every device plays in one beat."], ["Guests need only a browser.", "Free and open source. No BlueSync account."]]: HorizontalLayout {
+                            spacing: 32px;
+                            for t in row: Label { width: (root.width - 2 * side - 40px - 140px - 32px) / 2; text: t; color: white; font-size: 16px; }
+                        }
+                    }
+                    HorizontalLayout {
+                        width: 140px;
+                        spacing: 10px;
+                        for h in [37, 71, 100, 71, 37]: VerticalLayout {
+                            alignment: end;
+                            Bar { radius: 8px; width: 20px; height: h * 1px; background: Theme.gold; }
                         }
                     }
                 }
-                Line { }
-                Heading { text: "Why BlueSync"; }
-                HorizontalLayout {
-                    spacing: 24px;
-                    for f in [
-                        { title: "Works with almost any app", text: "It plays what the PC plays." },
-                        { title: "Every device in one beat", text: "BlueSync keeps them in step." },
-                        { title: "Guests need only a browser", text: "Phones have nothing to install." },
-                        { title: "Free and open source", text: "No BlueSync account." },
-                    ]: Fact { width: column; title: f.title; text: f.text; }
+            }
+            VerticalLayout {
+                padding-left: side;
+                padding-right: side;
+                padding-top: 24px;
+                padding-bottom: 14px;
+                Heading { text: "If something is wrong"; height: 34px; vertical-alignment: top; }
+                for f in [
+                    { q: "You hear an echo", a: "Open Earphones. Use \"Test clicks\" with − and +, or \"Align with the mic\"." },
+                    { q: "The sound crackles", a: "Use fewer devices, or a 5 GHz Wi-Fi." },
+                    { q: "A phone cannot open the page", a: "Put it on the same Wi-Fi as the PC, or use a hotspot." },
+                    { q: "The laptop is silent", a: "This is normal while BlueSync plays. Press \"Stop\" to hear it again." },
+                    { q: "Still silent after a crash", a: "Open BlueSync again." },
+                    { q: "The picture is black", a: "Copy-protected video cannot be shown." },
+                ]: VerticalLayout {
+                    Line { }
+                    HorizontalLayout {
+                        padding-top: 11px;
+                        padding-bottom: 11px;
+                        spacing: 24px;
+                        Label { width: 280px; text: f.q; font-weight: 600; }
+                        Label { horizontal-stretch: 1; text: f.a; color: Theme.dim; }
+                    }
                 }
                 Line { }
-                Heading { text: "If something is wrong"; }
-                for row in [
-                    [{ title: "You hear an echo", text: "Use \"Test clicks\" with − and +, or \"Align with the mic\"." },
-                     { title: "The sound crackles", text: "Use fewer devices, and Wi-Fi on 5 GHz." },
-                     { title: "A phone cannot open the page", text: "Put it on the same Wi-Fi, or use a hotspot." }],
-                    [{ title: "The laptop is silent", text: "That is normal while playing. Press \"Stop\"." },
-                     { title: "Still silent after a crash", text: "Open BlueSync again." },
-                     { title: "The picture is black", text: "Copy-protected video cannot be shown." }],
-                ]: HorizontalLayout {
-                    spacing: 24px;
-                    for f in row: Fact { width: (root.width - 2 * side - 48px) / 3; title: f.title; text: f.text; }
-                }
-                Line { }
                 HorizontalLayout {
-                    spacing: 12px;
+                    padding-top: 8px;
+                    spacing: 20px;
                     Dim { text: "BlueSync " + version + ", early test version"; vertical-alignment: center; horizontal-stretch: 1; }
                     Link { text: "Source code"; clicked => { open-link(""); } }
                     Link { text: "Report a problem"; clicked => { open-link("/issues"); } }
-                    Link { text: "Licence"; clicked => { open-link("/blob/main/LICENSE"); } }
+                    Link { text: "Licence (MIT)"; clicked => { open-link("/blob/main/LICENSE"); } }
                 }
             }
         }
     }
 }
 
-component SharePage inherits VerticalLayout {
+// The green top of the Online room and Share screen pages.
+component Top inherits Rectangle {
+    in property <string> title;
+    in property <string> line;
+    in property <bool> bad;
+    in property <int> guide;
+    // The picture on the right, if any.
+    in property <string> scene;
+    in property <length> pic;
+    background: Theme.pine;
+    vertical-stretch: 0;
+    if scene != "": Pic { x: parent.width - self.width - 24px; y: parent.height - self.height; width: pic; scene: root.scene; }
     HorizontalLayout {
-        padding: 28px;
         padding-top: 14px;
-        padding-bottom: 18px;
-        spacing: 16px;
+        padding-left: 28px;
+        padding-right: 24px;
+        spacing: 24px;
         VerticalLayout {
             horizontal-stretch: 1;
-            alignment: center;
-            spacing: 4px;
-            Title { text: ShareUi.sharing ? "Someone with this code can ask to see your screen" : "Your screen is private"; }
-            if !ShareUi.sharing: Mint { text: "Share it with someone you trust on the same Wi-Fi. You are asked before anything is shown, and you choose whether they may also use the mouse and keyboard. A bar with Stop stays on top."; }
-            if ShareUi.sharing && ShareUi.code != "": Row {
-                spacing: 28px;
-                VerticalLayout {
-                    Mint { text: "Code"; font-size: 13px; }
-                    Text { text: ShareUi.code; color: white; font-size: 40px; font-weight: 700; letter-spacing: 3px; accessible-label: "Code " + ShareUi.code; }
-                }
-                VerticalLayout {
-                    Mint { text: "Address"; font-size: 13px; }
-                    Text { text: ShareUi.addresses; color: white; font-size: 20px; font-weight: 600; vertical-alignment: center; vertical-stretch: 1; }
-                }
+            alignment: start;
+            HorizontalLayout {
+                alignment: start;
+                spacing: 12px;
+                Title { text: root.title; vertical-alignment: center; }
+                Link { text: "How it works"; label: "How it works: " + root.title; pine: true; clicked => { Nav.how(guide); } }
             }
-            if ShareUi.sharing: Mint { text: "You are asked before anything is shown. A bar with Stop stays on top."; }
-            if ShareUi.host-status != "": Text {
-                text: ShareUi.host-status;
-                color: Theme.gold;
-                font-size: 15px;
-                font-weight: 600;
-                wrap: word-wrap;
+            HorizontalLayout {
+                padding-right: scene != "" ? pic : 0px;
+                Label { text: root.line; color: bad ? Theme.lost : #a9c0b8; }
             }
+            @children
         }
-        VerticalLayout { alignment: center; Link { text: "How it works"; label: "How sharing a screen works"; pine: true; clicked => { Nav.how(3); } } }
-        VerticalLayout {
-            alignment: center;
-            Btn {
-                height: 56px;
-                size: 18px;
-                text: ShareUi.sharing ? "Stop sharing" : "Share my screen";
-                look: Look.gold;
-                clicked => { if (ShareUi.sharing) { ShareUi.stop-share(); } else { ShareUi.share(); } }
-            }
-        }
+    }
+}
+
+component SharePage inherits VerticalLayout {
+    in property <bool> small;
+    property <bool> live: ShareUi.sharing && ShareUi.code == "";
+    Top {
+        height: small ? 146px : 206px;
+        title: "Share screen";
+        guide: 3;
+        scene: "share";
+        pic: small ? 250px : 380px;
+        line: live ? ShareUi.host-status : ShareUi.sharing ? "Your screen is still private." : "The owner of the screen always decides first.";
     }
     below := Rectangle {
         vertical-stretch: 1;
         background: Theme.panel;
         ScrollView {
             HorizontalLayout {
-                padding: 28px;
-                padding-top: 20px;
-                spacing: 40px;
                 VerticalLayout {
-                    width: (below.width - 96px) * 0.44;
+                    width: below.width * 0.355;
+                    padding: 20px;
+                    padding-left: 28px;
+                    padding-right: 24px;
                     alignment: start;
                     spacing: 12px;
-                    Heading { text: "Help on another PC"; }
-                    Dim { font-size: 14px; text: "On the other PC, open BlueSync, go to Share screen and press Share my screen. Enter what it shows."; }
-                    address := Field {
-                        hint: "Address, like 192.168.1.5";
-                        enabled: !ShareUi.viewing;
-                        label: "Address of the other PC";
+                    Heading { text: "Share this PC"; }
+                    if !ShareUi.sharing: Label { text: "Show your screen to someone you trust, or let them help you. Nobody sees anything before you say yes."; }
+                    if !ShareUi.sharing && ShareUi.host-status != "": Label { text: ShareUi.host-status; font-weight: 600; }
+                    if ShareUi.sharing && !live: Label { text: "Tell the other person these two things. They type them on their PC."; }
+                    if ShareUi.sharing && !live: Rectangle {
+                        border-radius: 12px;
+                        background: Theme.soft;
+                        VerticalLayout {
+                            padding: 12px;
+                            padding-left: 16px;
+                            padding-right: 16px;
+                            Dim { text: "Address"; }
+                            Label { text: ShareUi.addresses; font-size: 20px; font-weight: 700; }
+                            Dim { text: "Code"; }
+                            Text { text: ShareUi.code; color: Theme.text; font-size: 28px; font-weight: 700; letter-spacing: 2px; accessible-label: "Code " + ShareUi.code; }
+                        }
                     }
-                    code-edit := Field {
-                        hint: "Code (6 digits)";
-                        enabled: !ShareUi.viewing;
-                        label: "Code shown on the other PC";
+                    if ShareUi.sharing && !live: Label { text: ShareUi.host-status; font-weight: 600; }
+                    if ShareUi.sharing && !live: Label { text: "You will be asked before they see anything."; }
+                    if live: HorizontalLayout { alignment: start; Status { state: 3; text: ShareUi.host-status; } }
+                    if live: Label { text: "The small bar with \"Stop\" always stays on top of your screen."; }
+                    Btn {
+                        height: 56px;
+                        size: 18px;
+                        text: ShareUi.sharing ? "Stop" : "Share my screen";
+                        look: Look.gold;
+                        clicked => { if (ShareUi.sharing) { ShareUi.stop-share(); } else { ShareUi.share(); } }
+                    }
+                }
+                Upright { }
+                VerticalLayout {
+                    width: below.width * 0.3225;
+                    padding: 20px;
+                    padding-left: 24px;
+                    padding-right: 24px;
+                    alignment: start;
+                    spacing: 12px;
+                    Heading { text: "Connect to another PC"; }
+                    Label { text: "Type what the other PC shows. Its owner decides what you can do."; }
+                    VerticalLayout {
+                        spacing: 6px;
+                        Label { text: "Address"; font-size: 14px; font-weight: 600; }
+                        address := Field { hint: "Like 192.168.1.20"; label: "Address of the other PC"; enabled: !ShareUi.viewing; }
+                    }
+                    VerticalLayout {
+                        spacing: 6px;
+                        Label { text: "Code"; font-size: 14px; font-weight: 600; }
+                        code-edit := Field { hint: "6 digits"; label: "Code shown on the other PC"; enabled: !ShareUi.viewing; }
                     }
                     control := Toggle {
                         text: "Ask to use its mouse and keyboard too";
                         checked: true;
                         enabled: !ShareUi.viewing;
                     }
-                    if ShareUi.viewer-status != "": Label { text: ShareUi.viewer-status; }
-                    Row {
-                        Btn {
-                            text: ShareUi.viewing ? "Disconnect" : "Connect";
-                            clicked => {
-                                if (ShareUi.viewing) { ShareUi.disconnect(); } else { ShareUi.connect(address.text, code-edit.text, control.checked); }
-                            }
+                    if ShareUi.viewer-status != "": Label { text: ShareUi.viewer-status; font-weight: 600; }
+                    Btn {
+                        text: ShareUi.viewing ? "Disconnect" : "Connect";
+                        clicked => {
+                            if (ShareUi.viewing) { ShareUi.disconnect(); } else { ShareUi.connect(address.text, code-edit.text, control.checked); }
                         }
                     }
                 }
+                Upright { }
                 VerticalLayout {
-                    width: (below.width - 96px) * 0.56;
+                    width: below.width * 0.3225 - 2px;
+                    padding: 20px;
+                    padding-left: 24px;
+                    padding-right: 28px;
                     alignment: start;
                     spacing: 12px;
-                    Heading { text: "From anywhere, with your phone"; }
-                    Dim { font-size: 14px; text: "Use this PC from your phone, or an Android phone from this PC, on any network. Needs the free Tailscale app on both, signed in to the same account."; }
-                    access := Toggle {
+                    Heading { text: "Access from anywhere"; }
+                    Label { text: "From another network you need the free Tailscale on both devices, with the same account."; }
+                    Toggle {
                         text: "Let my paired phones use this PC";
-                        toggled => { ShareUi.set-access(self.checked); }
-                        // Can also be switched off from the Stop bar.
-                        property <bool> real: ShareUi.access;
-                        changed real => { self.checked = self.real; }
-                        init => { self.checked = self.real; }
+                        live: true;
+                        checked: ShareUi.access;
+                        toggled => { ShareUi.set-access(!ShareUi.access); }
                     }
-                    if ShareUi.access-status != "": Label { text: ShareUi.access-status; }
-                    if ShareUi.access && ShareUi.access-url == "": Row {
-                        Btn { text: "Get Tailscale (opens the website)"; clicked => { ShareUi.get-tailscale(); } }
-                    }
+                    if ShareUi.access-status != "" && ShareUi.access-url == "": Label { text: ShareUi.access-status; }
+                    if ShareUi.access && ShareUi.access-url == "": Btn { text: "Get Tailscale"; label: "Get Tailscale (opens the website)"; clicked => { ShareUi.get-tailscale(); } }
                     if ShareUi.access-url != "": HorizontalLayout {
-                        spacing: 16px;
+                        spacing: 14px;
                         VerticalLayout {
                             alignment: start;
-                            Qr { size: 130px; source: ShareUi.access-qr; label: "QR code of the page that controls this PC"; }
+                            Qr { size: 112px; source: ShareUi.access-qr; label: "QR code of the page that controls this PC"; }
                         }
                         VerticalLayout {
+                            horizontal-stretch: 1;
                             alignment: start;
-                            spacing: 6px;
-                            Label { text: "On the phone, scan it or open " + ShareUi.access-url; }
-                            Dim { text: "The first time, you are asked here. Later that phone gets in without asking, so remove it below if you lose it. The PC must be on, awake and unlocked."; }
+                            Label { text: "Scan it with the phone, or open"; font-size: 14px; }
+                            Label { text: ShareUi.access-url; font-size: 14px; font-weight: 600; wrap: char-wrap; }
                         }
                     }
-                    for d[i] in ShareUi.paired: HorizontalLayout {
-                        spacing: 8px;
-                        Label { text: d; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; }
-                        Btn { text: "Remove"; label: "Remove " + d; clicked => { ShareUi.unpair(i); } }
+                    if ShareUi.access-url != "": Dim { text: "The first time, you are asked here. Later that phone gets in without asking, so remove it below if you lose it. The PC must be on, awake and unlocked."; }
+                    Text { text: "Paired phones"; color: Theme.text; font-size: 16px; font-weight: 600; }
+                    if ShareUi.paired.length == 0: Label { text: ShareUi.access ? "No phone is paired yet." : "Switch it on to see them."; color: Theme.dim; }
+                    if ShareUi.paired.length > 0: VerticalLayout {
+                        for d[i] in ShareUi.paired: VerticalLayout {
+                            HorizontalLayout {
+                                height: 52px;
+                                spacing: 10px;
+                                Label { text: d; vertical-alignment: center; horizontal-stretch: 1; min-width: 0px; overflow: elide; }
+                                VerticalLayout { alignment: center; Btn { text: "Remove"; tight: true; label: "Remove " + d; clicked => { ShareUi.unpair(i); } } }
+                            }
+                            Line { }
+                        }
                     }
-                    if ShareUi.access: Line { }
-                    if ShareUi.access: Heading { text: "Shared folder"; }
+                    if ShareUi.access: Text { text: "Shared folder"; color: Theme.text; font-size: 16px; font-weight: 600; }
                     if ShareUi.access: Dim {
-                        font-size: 14px;
                         text: ShareUi.folder == ""
                             ? "Choose one folder that your paired devices may open in their browser. They can save and add files, but not change or delete any."
                             : "Your paired devices can open this folder, also while this PC is locked. They can save and add files, but not change or delete any.";
                     }
                     if ShareUi.access && ShareUi.folder != "": Label { text: ShareUi.folder; font-weight: 600; wrap: char-wrap; }
-                    if ShareUi.access && ShareUi.folder != "" && ShareUi.access-url != "": Label { text: "On the paired device, open " + ShareUi.access-url + "files"; }
+                    if ShareUi.access && ShareUi.folder != "" && ShareUi.access-url != "": Label { text: "On the paired device, open " + ShareUi.access-url + "files"; wrap: char-wrap; }
                     if ShareUi.access && ShareUi.folder-note != "": Label { text: ShareUi.folder-note; }
-                    if ShareUi.access: Row {
-                        Btn { text: ShareUi.folder == "" ? "Share a folder" : "Choose another folder"; clicked => { ShareUi.choose-folder(); } }
-                        if ShareUi.folder != "": Btn { text: "Stop sharing"; label: "Stop sharing the folder"; clicked => { ShareUi.stop-folder(); } }
-                    }
+                    if ShareUi.access: Btn { text: ShareUi.folder == "" ? "Share a folder" : "Choose another folder"; clicked => { ShareUi.choose-folder(); } }
+                    if ShareUi.access && ShareUi.folder != "": Btn { text: "Stop sharing the folder"; clicked => { ShareUi.stop-folder(); } }
+                    Note { text: "iPhones can control the PC but cannot be controlled."; }
                 }
             }
         }
@@ -1629,42 +2009,47 @@ component SharePage inherits VerticalLayout {
 }
 
 component RoomPage inherits VerticalLayout {
-    HorizontalLayout {
-        padding: 28px;
-        padding-top: 14px;
-        padding-bottom: 18px;
-        spacing: 20px;
-        if RoomUi.open && RoomUi.link != "": VerticalLayout {
-            alignment: start;
-            Qr { size: 150px; source: RoomUi.qr; label: "QR code to join the room"; }
-        }
-        VerticalLayout {
-            horizontal-stretch: 1;
-            alignment: center;
-            spacing: 6px;
-            Title { text: !RoomUi.open ? "Listen together, anywhere" : RoomUi.now != "" ? "Playing now: " + RoomUi.now : "Your room is open"; }
-            if !RoomUi.open: Mint { text: "People anywhere in the world hear what this PC plays, in sync, and can chat and ask for songs. They need only a browser: no app, and not your Wi-Fi."; }
-            if !RoomUi.open: Mint { text: "Everything this PC plays is sent, calls and notifications too. Your screen is sent only if you switch it on."; }
-            if RoomUi.open && RoomUi.no-tunnel: Mint { text: "One thing is missing: cloudflared, a free program by Cloudflare that makes this PC reachable. No account is needed."; }
-            if RoomUi.open && !RoomUi.no-tunnel && RoomUi.link == "" && RoomUi.problem == "": Mint { text: "Getting an address. This takes a few seconds…"; }
-            if RoomUi.open && RoomUi.link != "": Text { text: "Room code " + RoomUi.code; color: white; font-size: 28px; font-weight: 700; letter-spacing: 1px; }
-            if RoomUi.problem != "" && RoomUi.open: Text { text: RoomUi.problem; color: Theme.lost; font-size: 15px; font-weight: 600; wrap: word-wrap; }
-            if RoomUi.note != "": Label { text: RoomUi.note; color: white; }
-            if RoomUi.open && RoomUi.link != "": Row {
-                Btn { text: RoomUi.casting ? "Stop showing" : "Show my screen"; look: Look.glass; clicked => { RoomUi.toggle-screen(); } }
-                if RoomUi.casting: Btn { text: "Next monitor"; look: Look.glass; clicked => { RoomUi.next-monitor(); } }
-                Btn { text: "Close the room"; look: Look.glass; clicked => { RoomUi.close-room(); } }
+    in property <bool> small;
+    in property <length> side;
+    in property <length> lift;
+    // Open, and guests can come in.
+    property <bool> live: RoomUi.open && RoomUi.link != "";
+    property <int> guests: RoomUi.guests.length;
+    property <bool> people;
+    Rectangle {
+        height: live ? (small ? 134px : 146px) : small ? 170px : 236px;
+        top := Top {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            height: parent.height;
+            title: "Online room";
+            guide: 2;
+            scene: live ? "" : "room";
+            pic: small ? 300px : 430px;
+            bad: live && RoomUi.problem != "";
+            line: live && RoomUi.problem != "" ? RoomUi.problem
+                : live && guests >= 30 ? "The room is full. Nobody new can come in."
+                : live ? "Your room is open. Guests hear it about 3 s later, all together."
+                : RoomUi.open ? "Opening your room." : "Play something here. Your friends hear it anywhere.";
+            if live && RoomUi.now != "": VerticalLayout {
+                padding-top: 4px;
+                Dim { text: "Playing now"; color: #a9c0b8; }
+                Text { text: RoomUi.now; color: white; font-size: 17px; font-weight: 700; overflow: elide; min-width: 0px; }
             }
         }
-        VerticalLayout { alignment: center; Link { text: "How it works"; label: "How an online room works"; pine: true; clicked => { Nav.how(2); } } }
-        VerticalLayout {
-            alignment: center;
-            if !RoomUi.open: Btn { height: 56px; size: 18px; text: "Open a room"; look: Look.gold; clicked => { RoomUi.open-room(); } }
-            if RoomUi.open && RoomUi.no-tunnel: Btn { height: 56px; size: 18px; text: "Install cloudflared"; look: Look.gold; clicked => { RoomUi.get-tunnel(); } }
-            if RoomUi.open && RoomUi.link != "": Btn { height: 56px; size: 18px; text: "Copy link"; look: Look.gold; clicked => { RoomUi.copy-link(); } }
-            if RoomUi.open && RoomUi.link == "" : Rectangle {
-                height: 52px;
-                Btn { y: 8px; height: 44px; text: "Close the room"; look: Look.glass; clicked => { RoomUi.close-room(); } }
+        if live: Btn { x: parent.width - self.width - 24px; y: 14px; width: self.preferred-width; height: 44px; text: "Close the room"; look: Look.glass; clicked => { RoomUi.close-room(); } }
+        if live: HorizontalLayout {
+            x: parent.width - self.width - 24px;
+            y: parent.height - self.height;
+            width: self.preferred-width;
+            height: 56px;
+            spacing: guests >= 20 ? 5px : 6px;
+            Label { text: guests + " of 30 guests"; color: white; font-weight: 600; vertical-alignment: center; }
+            for g in guests: Rectangle {
+                width: guests >= 20 ? 8px : 10px;
+                clip: true;
+                Bar { radius: 4px; y: 12px - lift; height: parent.height; background: Theme.leaf; }
             }
         }
     }
@@ -1672,35 +2057,83 @@ component RoomPage inherits VerticalLayout {
     below := Rectangle {
         vertical-stretch: 1;
         background: Theme.panel;
-        if !RoomUi.open: VerticalLayout {
-            padding: 28px;
-            padding-top: 20px;
-            spacing: 12px;
-            alignment: start;
-            Heading { text: "Have a code?"; }
-            Label { text: "Join someone else's room. It opens in your browser."; }
+        if !live: ScrollView {
             HorizontalLayout {
-                alignment: start;
-                spacing: 12px;
-                join-code := Field {
-                    width: 260px;
-                    hint: "Room code (6 digits)";
-                    label: "Room code";
-                    accepted(t) => { RoomUi.join(t); }
+                VerticalLayout {
+                    width: below.width - 341px;
+                    padding: 24px;
+                    padding-left: 28px;
+                    padding-right: 28px;
+                    alignment: start;
+                    spacing: 12px;
+                    Heading { text: "Let friends hear what you play"; }
+                    Label { text: "They open a link in a browser, listen together, chat and ask for songs."; }
+                    if RoomUi.problem != "": Note { bad: true; text: RoomUi.problem; }
+                    if RoomUi.open && RoomUi.no-tunnel: Rectangle {
+                        max-width: 564px;
+                        border-radius: 12px;
+                        border-width: 1.5px;
+                        border-color: Theme.ctl;
+                        VerticalLayout {
+                            padding: 14px;
+                            spacing: 10px;
+                            Label { text: "The first time only: install the free cloudflared. It makes this PC reachable. You need no account."; }
+                            HorizontalLayout { alignment: start; Btn { text: "Install cloudflared"; look: Look.gold; clicked => { RoomUi.get-tunnel(); } } }
+                            if RoomUi.note != "": Label { text: RoomUi.note; }
+                        }
+                    }
+                    if !RoomUi.open: HorizontalLayout {
+                        alignment: start;
+                        Btn { min-width: 240px; height: 56px; size: 18px; text: "Open a room"; look: Look.gold; clicked => { RoomUi.open-room(); } }
+                    }
+                    if RoomUi.open && !RoomUi.no-tunnel && RoomUi.problem == "": HorizontalLayout {
+                        spacing: 14px;
+                        alignment: start;
+                        HorizontalLayout {
+                            height: 34px;
+                            spacing: 6px;
+                            for h in [13, 24, 34, 24, 13]: VerticalLayout { alignment: end; Bar { radius: 4px; width: 10px; height: h * 1px; background: Theme.edge; } }
+                        }
+                        Label { text: "Opening your room… The link and the QR code show here next."; vertical-alignment: center; }
+                    }
+                    if RoomUi.open: HorizontalLayout { alignment: start; Btn { text: "Close the room"; clicked => { RoomUi.close-room(); } } }
+                    VerticalLayout {
+                        padding-top: 8px;
+                        spacing: 6px;
+                        Note { text: "Everything this PC plays is sent, calls too. Your screen is sent only if you switch it on."; }
+                        Note { text: "Up to 30 guests, about 170 MB an hour each."; }
+                        Note { text: "Guests hear it about 3 s later, all together."; }
+                    }
                 }
-                Btn { text: "Join"; clicked => { RoomUi.join(join-code.text); } }
+                Upright { }
+                VerticalLayout {
+                    width: 340px;
+                    padding: 24px;
+                    padding-left: 28px;
+                    padding-right: 28px;
+                    alignment: start;
+                    spacing: 12px;
+                    Heading { text: "Have a code?"; }
+                    Label { text: "Join a friend's room from this PC. It opens in your browser."; }
+                    VerticalLayout {
+                        spacing: 6px;
+                        Label { text: "Room code"; font-size: 14px; font-weight: 600; }
+                        join-code := Field { hint: "6 digits"; label: "Room code"; accepted(t) => { RoomUi.join(t); } }
+                    }
+                    if RoomUi.note != "" && !RoomUi.open: Label { text: RoomUi.note; font-weight: 600; }
+                    Btn { text: "Join"; clicked => { RoomUi.join(join-code.text); } }
+                }
             }
         }
-        if RoomUi.open: HorizontalLayout {
-            padding: 28px;
-            padding-top: 16px;
-            padding-bottom: 18px;
-            spacing: 28px;
+        if live: HorizontalLayout {
             VerticalLayout {
-                width: (below.width - 112px) * 0.36;
+                width: (below.width - side - 1px) / 2;
+                padding: 14px;
+                padding-left: 28px;
+                padding-right: 20px;
                 spacing: 6px;
                 Heading { text: "Up next"; }
-                if RoomUi.requests.length == 0: Dim { text: "What guests want to hear next appears here. Play opens the link, or searches for it on YouTube."; }
+                if RoomUi.requests.length == 0: Label { text: "No requests yet. Guests can ask for a song. Play opens the link, or looks for it on YouTube."; color: Theme.dim; }
                 ScrollView {
                     vertical-stretch: 1;
                     min-height: 60px;
@@ -1711,14 +2144,13 @@ component RoomPage inherits VerticalLayout {
                             opacity: self.shown;
                             VerticalLayout {
                                 HorizontalLayout {
-                                    padding-top: 6px;
-                                    padding-bottom: 6px;
+                                    min-height: 52px;
                                     spacing: 6px;
                                     VerticalLayout {
                                         horizontal-stretch: 1;
                                         alignment: center;
-                                        Label { text: r.text; font-weight: 600; min-width: 0px; overflow: elide; }
-                                        Dim { text: "Asked by " + r.who; }
+                                        Text { text: r.text; color: Theme.text; font-size: 15px; font-weight: 700; min-width: 0px; overflow: elide; }
+                                        Dim { text: "Asked by " + r.who; min-width: 0px; wrap: no-wrap; overflow: elide; }
                                     }
                                     if r.fresh: VerticalLayout {
                                         width: 50px;
@@ -1727,7 +2159,7 @@ component RoomPage inherits VerticalLayout {
                                     }
                                     VerticalLayout {
                                         alignment: center;
-                                        Btn { text: "Play"; label: "Play " + r.text; clicked => { RoomUi.take-request(i, true); } }
+                                        Btn { text: "Play"; tight: true; label: "Play " + r.text; clicked => { RoomUi.take-request(i, true); } }
                                     }
                                     VerticalLayout {
                                         alignment: center;
@@ -1740,42 +2172,72 @@ component RoomPage inherits VerticalLayout {
                     }
                 }
             }
+            Upright { }
             VerticalLayout {
-                width: (below.width - 112px) * 0.36;
+                width: (below.width - side - 1px) / 2;
+                padding: 14px;
+                padding-left: 20px;
+                padding-right: 20px;
                 spacing: 8px;
-                Heading { text: "Chat"; }
-                Chat {
+                HorizontalLayout {
+                    alignment: start;
+                    spacing: 6px;
+                    Btn { text: "Chat"; tight: true; pressed: !people; accessible-checkable: true; accessible-checked: !people; clicked => { people = false; } }
+                    Btn { text: "Guests (" + guests + ")"; tight: true; pressed: people; accessible-checkable: true; accessible-checked: people; clicked => { people = true; } }
+                }
+                if !people: Chat {
                     vertical-stretch: 1;
                     lines: RoomUi.chat;
                     me: "Host";
-                    empty: "Nothing yet. Everyone in the room reads what you write here.";
-                    hint: "Message to the room";
+                    empty: "No messages yet.";
+                    hint: "Message";
                     say(t) => { RoomUi.say(t); }
                 }
-            }
-            VerticalLayout {
-                width: (below.width - 112px) * 0.28;
-                spacing: 4px;
-                Heading { text: "In the room: " + RoomUi.guests.length; }
-                Toggle {
-                    text: "Let nobody new in";
-                    checked <=> RoomUi.locked;
-                    toggled => { RoomUi.set-locked(self.checked); }
-                }
-                ScrollView {
+                if people && guests == 0: Label { text: "Nobody is here yet."; color: Theme.dim; }
+                if people: ScrollView {
                     vertical-stretch: 1;
                     VerticalLayout {
                         alignment: start;
-                        spacing: 6px;
                         padding-right: 12px;
-                        for g[i] in RoomUi.guests: HorizontalLayout {
-                            spacing: 8px;
-                            Label { text: g; min-width: 0px; overflow: elide; horizontal-stretch: 1; vertical-alignment: center; }
-                            Btn { text: "×"; size: 20px; label: "Remove " + g; look: Look.bare; clicked => { RoomUi.remove-guest(i); } }
+                        for g[i] in RoomUi.guests: VerticalLayout {
+                            HorizontalLayout {
+                                height: 52px;
+                                spacing: 10px;
+                                Label { text: g; min-width: 0px; overflow: elide; horizontal-stretch: 1; vertical-alignment: center; }
+                                VerticalLayout { alignment: center; Btn { text: "Remove"; tight: true; label: "Remove " + g; clicked => { RoomUi.remove-guest(i); } } }
+                            }
+                            Line { }
                         }
-                        Dim { text: "Everything this PC plays is sent, calls and notifications too. Guests hear it about 3 seconds after you, all at the same moment. Do not open the room's page on this PC: it would echo."; }
-                        if RoomUi.link != "": Dim { text: "With only the code: open ntfy.sh/bluesync-" + RoomUi.code + " in a browser and tap the link there, or type the code in BlueSync on another PC."; }
                     }
+                }
+            }
+            Upright { }
+            ScrollView {
+                width: side - 1px;
+                VerticalLayout {
+                    padding: 14px;
+                    padding-left: 20px;
+                    padding-right: 20px;
+                    spacing: 8px;
+                    HorizontalLayout {
+                        spacing: 12px;
+                        Qr { size: small ? 100px : 120px; source: RoomUi.qr; label: "QR code to join the room"; }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            Dim { text: "Code"; }
+                            Text { text: RoomUi.code; color: Theme.text; font-size: small ? 21px : 25px; font-weight: 700; letter-spacing: 1px; accessible-label: "Room code " + RoomUi.code; }
+                        }
+                    }
+                    Btn { text: RoomUi.note == "Link copied." ? "Copied" : "Copy link"; look: Look.gold; clicked => { RoomUi.copy-link(); } }
+                    if RoomUi.note != "" && RoomUi.note != "Link copied.": Label { text: RoomUi.note; }
+                    Toggle { text: "Show my screen"; live: true; checked: RoomUi.casting; toggled => { RoomUi.toggle-screen(); } }
+                    if RoomUi.casting: Btn { text: "Next monitor"; tight: true; clicked => { RoomUi.next-monitor(); } }
+                    Toggle { text: "Let nobody new in"; checked <=> RoomUi.locked; toggled => { RoomUi.set-locked(self.checked); } }
+                    Rectangle { vertical-stretch: 1; }
+                    Note { text: "Everything this PC plays is sent, calls too. Up to 30 guests, about 170 MB an hour each."; }
+                    Note { text: "Do not open the room's page on this PC: it would echo."; }
+                    Note { text: "With only the code: open ntfy.sh/bluesync-" + RoomUi.code + " in a browser."; }
                 }
             }
         }
@@ -1809,6 +2271,12 @@ export component App inherits Window {
     in property <image> qr;
     in property <[string]> phones;
     in property <string> receivers;
+    // Names, for Home: the devices that will play, and one that lost its connection.
+    in property <string> chosen-names;
+    in property <string> lost;
+    // Something about a device that is worth fixing.
+    in property <string> tip;
+    callback open-bluetooth();
     in property <[ChatLine]> chat;
     in property <bool> more-addresses;
     in property <string> version;
@@ -1863,7 +2331,12 @@ export component App inherits Window {
         }
     }
 
-    property <length> low: 206px;
+    // Below the line on Earphones.
+    property <length> low: 176px;
+    property <bool> small: self.width < 1050px;
+    property <length> side: small ? 258px : 300px;
+    // Which place of Theater is open: a device's row, 1000 + a phone's, -1 this laptop.
+    property <int> open-place: -1;
     // Of − and + since the test clicks began.
     property <int> presses;
     in-out property <int> page <=> Nav.page;
@@ -1908,33 +2381,49 @@ export component App inherits Window {
     }
 
     settings := PopupWindow {
-        x: root.width - self.width - 12px;
-        y: 58px;
-        width: 380px;
+        x: (root.width - self.width) / 2;
+        y: max(8px, (root.height - self.height) / 2);
+        width: 520px;
         close-policy: close-on-click-outside;
         Rectangle {
             background: Theme.panel;
-            border-radius: 12px;
+            border-radius: 14px;
             border-width: 1px;
-            border-color: Theme.line;
+            border-color: Theme.ctl;
             VerticalLayout {
                 padding: 20px;
-                spacing: 10px;
+                padding-left: 24px;
+                padding-right: 24px;
+                spacing: 6px;
+                HorizontalLayout {
+                    Label { text: "Settings"; font-size: 24px; font-weight: 600; horizontal-stretch: 1; vertical-alignment: center; }
+                    Btn { text: "Close"; tight: true; clicked => { settings.close(); } }
+                }
                 Toggle {
+                    min-height: 62px;
                     text: "Start with Windows";
+                    more: "BlueSync opens when you sign in, only in the tray.";
                     checked <=> autostart;
                     toggled => { set-autostart(self.checked); }
                 }
                 Toggle {
-                    text: "Calm mode: the bars and pictures stand still";
+                    min-height: 62px;
+                    text: "Calm mode";
+                    more: "The bars and the guides' pictures stand still.";
                     checked <=> calm;
                     toggled => { set-calm(self.checked); }
                 }
-                Line { }
-                Heading { text: "BlueSync " + version; }
-                Label { text: "Plays this laptop's sound in sync on Bluetooth devices, phones and other computers."; }
-                Dim { text: "Works with VB-CABLE by VB-Audio (www.vb-cable.com), which is donationware. Based in part on the work of the Independent JPEG Group."; }
+                Heading { text: "Credits"; }
+                Label { text: "BlueSync " + version + ", early test version. Free and open source, MIT licence. No BlueSync account."; }
+                Dim { text: "The windows are made with Slint. Some features need these free tools: VB-CABLE by VB-Audio (www.vb-cable.com, donationware), cloudflared, Tailscale. Based in part on the work of the Independent JPEG Group."; }
                 AboutSlint { preferred-height: 90px; }
+                HorizontalLayout {
+                    alignment: start;
+                    spacing: 18px;
+                    Link { text: "Source code"; clicked => { open-link(""); } }
+                    Link { text: "Report a problem"; clicked => { open-link("/issues"); } }
+                    Link { text: "Licence"; clicked => { open-link("/blob/main/LICENSE"); } }
+                }
             }
         }
     }
@@ -1957,20 +2446,7 @@ export component App inherits Window {
                 HorizontalLayout {
                     width: 148px;
                     spacing: 10px;
-                    VerticalLayout {
-                        alignment: center;
-                        Rectangle {
-                            width: 32px;
-                            height: 26px;
-                            for h[i] in [9, 17, 24, 17, 9]: Rectangle {
-                                x: 1px + i * 6.4px;
-                                width: 4px;
-                                height: h * 1px;
-                                border-radius: 2px;
-                                background: Theme.gold;
-                            }
-                        }
-                    }
+                    VerticalLayout { alignment: center; Logo { } }
                     Text { text: "BlueSync"; color: white; font-size: 17px; font-weight: 700; vertical-alignment: center; }
                 }
                 Rectangle {
@@ -1996,7 +2472,7 @@ export component App inherits Window {
                 Rectangle { horizontal-stretch: 1; }
                 VerticalLayout {
                     alignment: center;
-                    Btn { text: "Settings"; look: Look.glass; clicked => { settings.show(); } }
+                    Link { text: "Settings"; pine: true; sliders: true; clicked => { settings.show(); } }
                 }
             }
         }
@@ -2007,6 +2483,10 @@ export component App inherits Window {
             theater: root.theater;
             busy: root.busy;
             chosen: root.chosen;
+            chosen-names: root.chosen-names;
+            lost: root.lost;
+            room-code: root.room-code;
+            open-bluetooth => { root.open-bluetooth(); }
             phones: root.phones.length;
             devices: root.devices;
             source-index: root.source-index;
@@ -2019,125 +2499,184 @@ export component App inherits Window {
             open(p, t) => { show-page(p, t); }
             open-link(path) => { root.open-link(path); }
         }
-        if page == 2: SharePage { vertical-stretch: 1; }
-        if page == 1: RoomPage { vertical-stretch: 1; }
-        if page == 0: VerticalLayout {
+        if page == 2: Rectangle { vertical-stretch: 1; SharePage { x: 0; y: 0; width: parent.width; height: parent.height; small: root.small; } }
+        if page == 1: Rectangle { vertical-stretch: 1; RoomPage { x: 0; y: 0; width: parent.width; height: parent.height; small: root.small; side: root.side; lift: 4px * beat; } }
+        if page == 0: Rectangle {
             vertical-stretch: 1;
-            HorizontalLayout {
-                padding-left: 28px;
-                padding-right: 28px;
-                padding-top: 14px;
-                padding-bottom: 8px;
-                spacing: 12px;
-                Title {
-                    horizontal-stretch: 1;
-                    vertical-alignment: center;
-                    text: theater
-                        ? (!running ? "Every phone a speaker" : phones.length == 0 ? "Waiting for the first phone" : phones.length == 1 ? "1 phone, one beat" : phones.length + " phones, one beat")
-                        : (chosen == 0 ? "Pick your devices" : chosen + (chosen == 1 ? " device" : " devices") + (running ? ", one beat" : " ready"));
-                }
-                VerticalLayout {
-                    alignment: center;
-                    Link { text: "How it works"; label: theater ? "How Theater works" : "How Earphones works"; pine: true; clicked => { Nav.how(theater ? 1 : 0); } }
-                }
-                if !running: VerticalLayout {
-                    alignment: center;
-                    spacing: 3px;
-                    width: 250px;
-                    Mint { text: "Capture sound from"; font-size: 13px; }
-                    Rectangle {
-                        height: 42px;
-                        border-radius: 4px;
-                        background: Theme.card;
-                        ComboBox {
-                            width: parent.width;
-                            height: parent.height;
-                            model: sources;
-                            current-index <=> source-index;
-                            accessible-label: "Capture sound from";
-                        }
-                    }
-                }
-                if running: VerticalLayout {
-                    alignment: center;
-                    Row {
-                        Btn {
-                            text: clicks ? "Stop test clicks" : "Test clicks";
-                            look: Look.glass;
-                            enabled: !busy;
-                            clicked => {
-                                presses = 0;
-                                set-clicks(!clicks);
-                            }
-                        }
-                        Btn {
-                            text: busy ? "Measuring, keep quiet…" : "Align with the mic";
-                            look: Look.glass;
-                            enabled: !busy;
-                            clicked => { auto-align(); }
-                        }
-                    }
-                }
-                VerticalLayout {
-                    alignment: center;
-                    Btn {
-                        width: 132px;
-                        height: 56px;
-                        size: 18px;
-                        text: running ? "Stop" : "Start";
-                        look: Look.gold;
-                        enabled: !busy;
-                        clicked => { start-stop(); }
-                    }
-                }
-            }
-            VerticalLayout {
-                padding-left: 28px;
-                padding-right: 28px;
-                padding-bottom: 8px;
-                spacing: 4px;
-                if error != "": Text { text: error; color: Theme.lost; font-size: 15px; font-weight: 600; wrap: word-wrap; }
-                if message != "": Mint { text: message; }
-                if !running && message == "": Mint { text: (theater ? "Press Start to get a QR code. Everyone on the same Wi-Fi can join with it. " : "") + hint; }
-                if theater && running: Mint { text: receivers; }
-                if clicks: Clicks { presses: root.presses; finished => { set-clicks(false); } }
-                if running && !theater && error == "" && message == "" && !clicks: Mint { text: "Playing. This laptop's own speakers are handled by BlueSync until you press Stop."; }
-                if devices.length < 2: Mint { text: "No other sound device found. Connect one in Windows; it appears here by itself."; }
-                if theater && !has-cable && !running: Row {
-                    Btn { text: "Get VB-CABLE (free, opens the website)"; look: Look.glass; clicked => { get-cable(); } }
-                }
-            }
-            HorizontalLayout {
-                vertical-stretch: 1;
-                Rectangle {
-                    horizontal-stretch: 1;
-                    // The line: the ground above, words and buttons on the panel below it.
-                    Rectangle {
-                        y: parent.height - low;
-                        height: low;
-                        background: Theme.panel;
-                    }
+            // The keyboard comes to Start first, so it is made first; it stands on the right.
+            Rectangle {
+                x: 0;
+                y: 0;
+                width: parent.width;
+                height: parent.height;
+                aside := Rectangle {
+                    x: root.width - side;
+                    y: 0;
+                    height: parent.height;
+                    width: side;
+                    background: Theme.panel;
+                    Upright { x: 0; height: parent.height; }
                     ScrollView {
-                        HorizontalLayout {
-                            alignment: start;
+                        VerticalLayout {
+                            padding: 16px;
                             padding-left: 20px;
                             padding-right: 20px;
-                            if theater: HorizontalLayout {
-                                for p in phones: Phone { low: root.low; lift: 4px * beat; name: p; }
-                                if phones.length < 6 || gone < 1: Phone { low: root.low; gone: root.gone; }
+                            spacing: 10px;
+                            Btn {
+                                height: 56px;
+                                size: 18px;
+                                sign: running ? 2 : 1;
+                                text: running ? "Stop" : "Start";
+                                look: running || theater || chosen > 0 ? Look.gold : Look.line;
+                                enabled: !busy && (running || theater || chosen > 0);
+                                clicked => { start-stop(); }
                             }
-                            if !theater || has-cable: HorizontalLayout {
+                            if !theater: Dim {
+                                text: running ? "Your laptop is silent. That is normal."
+                                    : chosen > 0 ? "Then play anything."
+                                    : devices.length > 1 ? "Press \"Use it\" first." : "Connect earphones first.";
+                                horizontal-alignment: center;
+                            }
+                            if error != "": Note { bad: true; text: error; }
+                            if message != "": Note { hot: true; text: message; }
+                            if tip != "" && running: Note { hot: true; text: tip; }
+                            VerticalLayout {
+                                spacing: 6px;
+                                Label { text: "Capture sound from"; font-size: 14px; font-weight: 600; }
+                                Rectangle {
+                                    height: 44px;
+                                    border-radius: 6px;
+                                    background: Theme.card;
+                                    ComboBox {
+                                        width: parent.width;
+                                        height: parent.height;
+                                        enabled: !running;
+                                        model: sources;
+                                        current-index <=> source-index;
+                                        accessible-label: "Capture sound from";
+                                    }
+                                }
+                            }
+                            Line { }
+                            if theater: HorizontalLayout {
+                                spacing: 12px;
+                                if url != "": Qr { size: small ? 112px : 132px; source: qr; label: "QR code to join"; }
+                                if url != "": VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    alignment: center;
+                                    Dim { text: "Room code"; }
+                                    Text { text: room-code; color: Theme.text; font-size: small ? 21px : 25px; font-weight: 700; letter-spacing: 1px; accessible-label: "Room code " + room-code; }
+                                }
+                                if url == "": Rectangle {
+                                    width: small ? 100px : 132px;
+                                    height: self.width;
+                                    border-radius: 10px;
+                                    border-width: 1.5px;
+                                    border-color: Theme.ctl;
+                                    for h[i] in [26, 44, 60, 44, 26]: Bar {
+                                        radius: 4px;
+                                        x: parent.width / 2 - 32.5px + i * 14px;
+                                        y: parent.height - h * 1px;
+                                        width: 9px;
+                                        height: h * 1px;
+                                        background: Theme.ctl;
+                                    }
+                                }
+                                if url == "": VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    alignment: center;
+                                    Label { font-size: 13px; text: running ? "Join a Wi-Fi or switch on the hotspot. The QR code then shows here." : "Press \"Start\". Then the QR code for the phones shows here."; }
+                                }
+                            }
+                            if theater && url != "": Label { font-size: 14px; text: "Scan with each phone, then tap Start there. No camera? Open " + url; }
+                            if theater && url != "" && more-addresses: HorizontalLayout { alignment: start; Link { text: "Try another address"; label: "Doesn't open? Try another address"; clicked => { next-address(); } } }
+                            if theater && running && receivers != "": Dim { text: receivers; }
+                            if running || !theater: VerticalLayout {
+                                spacing: 8px;
+                                Text { text: "Do you hear an echo?"; color: Theme.text; font-size: 16px; font-weight: 600; }
+                                Btn {
+                                    text: "Test clicks";
+                                    pressed: clicks;
+                                    accessible-checkable: true;
+                                    accessible-checked: clicks;
+                                    enabled: running && !busy;
+                                    clicked => {
+                                        presses = 0;
+                                        set-clicks(!clicks);
+                                    }
+                                }
+                                if clicks: Clicks { presses: root.presses; finished => { set-clicks(false); } }
+                                Btn {
+                                    text: "Align with the mic";
+                                    enabled: running && !busy;
+                                    clicked => { auto-align(); }
+                                }
+                                if busy: Label { text: "The mic is listening. Please keep quiet."; font-size: 13px; }
+                            }
+                            Rectangle { vertical-stretch: 1; }
+                            if !theater: Note { text: "More than 3 devices can crackle on some laptops."; hot: chosen > 3; }
+                            if !theater: Note { text: "Video runs 0.1 to 0.3 s ahead of the sound."; }
+                            if theater: Note { text: "In a browser, keep the page open and the screen on. The Android app also plays with the screen off."; }
+                            if theater: Note { text: "Not encrypted. Use a Wi-Fi you trust."; }
+                        }
+                    }
+                }
+                VerticalLayout {
+                    x: 0;
+                    y: 0;
+                    height: parent.height;
+                    width: root.width - side;
+                    HorizontalLayout {
+                        height: 66px;
+                        padding-top: 12px;
+                        padding-left: 28px;
+                        padding-right: 16px;
+                        spacing: 12px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: start;
+                            Title { text: theater ? "Theater" : "Earphones"; }
+                            Text {
+                                color: #a9c0b8;
+                                font-size: 15px;
+                                overflow: elide;
+                                text: theater
+                                    ? (!running ? "Phones and PCs on the same Wi-Fi play together."
+                                        : url == "" ? "This PC is not on a Wi-Fi. Phones cannot find it."
+                                        : phones.length == 0 ? "Ready. Scan the QR code with each phone."
+                                        : phones.length == 1 ? "1 phone is playing." : phones.length + " phones are playing in one beat.")
+                                    : devices.length < 2 ? "Up to 5 Bluetooth devices play together."
+                                    : running && lost != "" ? lost + " lost the connection."
+                                    : running && !in-step ? "Falling into step."
+                                    : chosen == 0 ? "Press \"Use it\" below each device you want."
+                                    : running ? (chosen == 1 ? "1 device is playing." : chosen + " devices are playing in one beat.")
+                                    : chosen == 1 ? "1 device is ready." : chosen + " devices are ready.";
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: start;
+                            Link { text: "How it works"; label: theater ? "How Theater works" : "How Earphones works"; pine: true; clicked => { Nav.how(theater ? 1 : 0); } }
+                        }
+                    }
+                    if !theater: ears := Rectangle {
+                        vertical-stretch: 1;
+                        property <int> shown: running ? chosen : devices.length - 1;
+                        property <length> column: max(142px, self.width / max(5, shown));
+                        // The line: the ground above, words and buttons on the panel below it.
+                        Rectangle { y: parent.height - low; height: low; background: Theme.panel; }
+                        ScrollView {
+                            HorizontalLayout {
+                                alignment: start;
                                 for d[i] in devices: Rectangle {
                                     // The capture source stays in the list, so that i keeps its meaning.
                                     visible: i != source-index && (!running || d.on);
-                                    width: self.visible ? 168px : 0px;
+                                    width: self.visible ? ears.column : 0px;
                                     if parent.visible: Enter {
                                         from: 28px;
-                                        time: 320ms;
+                                        time: Motion.join;
                                         opacity: self.shown;
                                         Device {
                                             dev: d;
-                                            theater: root.theater;
                                             running: root.running;
                                             low: root.low;
                                             // The bars hop lower than in the design's big picture, as it says.
@@ -2152,67 +2691,153 @@ export component App inherits Window {
                                         }
                                     }
                                 }
-                                if !running && !theater: VerticalLayout {
-                                    width: 168px;
-                                    Rectangle { height: 30px; }
-                                    HorizontalLayout {
-                                        vertical-stretch: 1;
-                                        alignment: center;
-                                        Rectangle {
-                                            width: 56px;
-                                            clip: true;
-                                            Dashed { ink: Theme.edge; }
-                                            Text { text: "+"; color: Theme.mint; font-size: 30px; accessible-role: none; }
-                                        }
-                                    }
-                                    VerticalLayout {
-                                        height: low;
-                                        padding: 6px;
-                                        padding-top: 12px;
-                                        alignment: start;
-                                        Dim { text: "Connect one more in Windows and it appears here."; font-size: 14px; horizontal-alignment: center; }
-                                    }
+                                for i in max(0, 5 - ears.shown): Free {
+                                    width: ears.column;
+                                    low: root.low;
+                                    name: devices.length < 2 ? "" : "Free place";
+                                    status: devices.length < 2 ? "Empty" : "Connect one more";
                                 }
+                            }
+                        }
+                        if devices.length < 2: Rectangle {
+                            y: (parent.height - low - self.height) / 2;
+                            width: 300px;
+                            height: self.preferred-height;
+                            background: Theme.pine;
+                            VerticalLayout {
+                                padding: 12px;
+                                spacing: 12px;
+                                Title { text: "No earphones yet"; font-size: 20px; horizontal-alignment: center; }
+                                Label { text: "Connect them in Windows first.\nThen they stand here, one bar each."; color: white; horizontal-alignment: center; }
+                                HorizontalLayout { alignment: center; Btn { text: "Open Bluetooth in Windows"; look: Look.gold; clicked => { open-bluetooth(); } } }
                             }
                         }
                     }
-                }
-                if theater && url != "": Rectangle {
-                    width: 350px;
-                    background: Theme.panel;
-                    border-top-left-radius: 18px;
-                    VerticalLayout {
-                        padding: 16px;
-                        spacing: 8px;
-                        HorizontalLayout {
-                            spacing: 14px;
-                            Qr { size: 128px; source: qr; label: "QR code to join"; }
-                            VerticalLayout {
+                    if theater: places := Rectangle {
+                        vertical-stretch: 1;
+                        // Without VB-CABLE this laptop cannot play along: one place says so.
+                        property <int> own: !has-cable ? 1 : running ? chosen : devices.length - 1;
+                        property <int> shown: own + phones.length;
+                        property <length> column: clamp((self.width - 16px) / max(5, shown + 1), 78px, 104px);
+                        Rectangle { y: parent.height - 64px; height: 64px; background: Theme.panel; }
+                        ScrollView {
+                            HorizontalLayout {
                                 alignment: center;
-                                Dim { text: "Room code"; }
-                                Text { text: room-code; color: Theme.text; font-size: 28px; font-weight: 700; letter-spacing: 1px; accessible-label: "Room code " + room-code; }
-                                Dim { text: "Scan it and tap Start, or open " + url; }
-                                if more-addresses: Row {
-                                    Link { text: "Try another address"; label: "Doesn't open? Try another address"; clicked => { next-address(); } }
+                                padding-left: 8px;
+                                padding-right: 8px;
+                                min-width: places.width;
+                                if !has-cable: Place { width: places.column; name: "This laptop"; status: "Silent"; chosen: open-place == -1; clicked => { open-place = -1; } }
+                                for d[i] in devices: Rectangle {
+                                    visible: has-cable && i != source-index && (!running || d.on);
+                                    width: self.visible ? places.column : 0px;
+                                    if parent.visible: Place {
+                                        own: true;
+                                        dev: d;
+                                        name: d.name;
+                                        state: d.on ? d.state : 0;
+                                        status: !d.on ? "Left out" : !running ? "Ready" : d.state == 1 ? "Lost" : d.state == 3 && in-step ? "Playing" : "Starting";
+                                        chosen: open-place == i;
+                                        lift: 4px * beat + 0.45px * Motion.falling(i, step);
+                                        in-step: root.in-step;
+                                        clicked => { open-place = i; }
+                                        volume-changed(v) => { root.set-volume(i, v); }
+                                    }
+                                }
+                                for p[i] in phones: Place {
+                                    width: places.column;
+                                    name: p;
+                                    state: 3;
+                                    status: "Playing";
+                                    chosen: open-place == 1000 + i;
+                                    lift: 4px * beat;
+                                    clicked => { open-place = 1000 + i; }
+                                }
+                                for i in max(gone < 1 ? 1 : 0, 5 - places.shown): Place { width: places.column; name: "Free place"; status: "Empty"; free: true; gone: i == 0 ? root.gone : 1; }
+                            }
+                        }
+                    }
+                    if theater: strip := Rectangle {
+                        height: 58px;
+                        background: Theme.soft;
+                        property <bool> own: has-cable && open-place >= 0 && open-place < devices.length;
+                        property <bool> phone: open-place >= 1000 && open-place - 1000 < phones.length;
+                        property <Dev> dev: devices[open-place];
+                        HorizontalLayout {
+                            padding: 6px;
+                            padding-left: 28px;
+                            padding-right: 28px;
+                            spacing: 12px;
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                Text { text: phone ? phones[open-place - 1000] : own ? dev.name : has-cable ? "Your devices" : "This laptop"; color: Theme.text; font-size: 15px; font-weight: 700; min-width: 0px; overflow: elide; }
+                                Text {
+                                    text: phone ? "Its volume and delay are set on the phone."
+                                        : own ? (!dev.on ? "Left out" : (running ? dev.status + ". " : "") + "Volume " + round(dev.volume * 100) + " %")
+                                        : has-cable ? "Press a device above to change it." : "The laptop's own speakers need the free VB-CABLE.";
+                                    color: Theme.dim;
+                                    font-size: 13px;
+                                    min-width: 0px;
+                                    overflow: elide;
                                 }
                             }
-                        }
-                        Row {
-                            spacing: 8px;
-                            Btn {
-                                text: casting ? "Stop showing my screen" : "Show my screen on the phones";
-                                clicked => { toggle-cast(); }
+                            if own: Delay {
+                                dev: strip.dev;
+                                theater: true;
+                                changed-to(v) => {
+                                    presses += 1;
+                                    root.set-delay(open-place, v);
+                                }
                             }
-                            if casting: Btn { text: "Next monitor"; clicked => { cast-next-monitor(); } }
+                            if own && !running: VerticalLayout {
+                                alignment: center;
+                                Btn { tight: true; text: dev.on ? "Leave out" : "Use it"; label: self.text + ": " + dev.name; clicked => { root.toggle(open-place, !dev.on); } }
+                            }
+                            if !has-cable && !phone: VerticalLayout {
+                                alignment: center;
+                                Btn { tight: true; text: "Get VB-CABLE"; label: "Get VB-CABLE (free, opens the website)"; clicked => { get-cable(); } }
+                            }
                         }
-                        Dim { text: "Everyone with the room code sees everything on that monitor. It is sent unencrypted, so use a Wi-Fi you trust."; }
-                        Chat {
-                            vertical-stretch: 1;
-                            lines: chat;
-                            me: "You";
-                            empty: "A message pops up on every connected device.";
-                            hint: "Message to everyone";
-                            say(t) => { send-note(t); }
+                    }
+                    if theater: Rectangle {
+                        height: 206px;
+                        background: Theme.panel;
+                        HorizontalLayout {
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                padding: 12px;
+                                padding-left: 28px;
+                                padding-right: 20px;
+                                spacing: 8px;
+                                Text { text: "Chat"; color: Theme.text; font-size: 16px; font-weight: 600; }
+                                Chat {
+                                    vertical-stretch: 1;
+                                    plain: true;
+                                    enabled: running;
+                                    lines: chat;
+                                    me: "You";
+                                    empty: "No messages yet.";
+                                    hint: "Message to all phones";
+                                    say(t) => { send-note(t); }
+                                }
+                            }
+                            Upright { }
+                            VerticalLayout {
+                                width: 272px;
+                                padding: 12px;
+                                padding-left: 20px;
+                                padding-right: 20px;
+                                spacing: 8px;
+                                Text { text: "Screen"; color: Theme.text; font-size: 16px; font-weight: 600; }
+                                Toggle { text: "Show my screen on the phones"; enabled: running; live: true; checked: casting; toggled => { toggle-cast(); } }
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    Dim { horizontal-stretch: 1; text: casting ? "Phones see one whole monitor" : "Screen is off"; vertical-alignment: center; }
+                                    Btn { text: "Next monitor"; tight: true; enabled: casting; clicked => { cast-next-monitor(); } }
+                                }
+                                Rectangle { vertical-stretch: 1; }
+                                Note { text: "Video runs 0.25 s or more ahead of the sound."; }
+                            }
                         }
                     }
                 }

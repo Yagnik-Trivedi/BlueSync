@@ -4,16 +4,16 @@
 <meta name="theme-color" content="#0c4a3e"><title>BlueSync files</title>
 <style>
 /*shared.css*/
-ul{list-style:none;margin:0;padding:0}li{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;padding:.35rem 0;border-bottom:1px solid var(--line)}
-main .name{flex:1 1 9rem;min-width:0;display:block;text-align:left;padding:.5rem .25rem;color:var(--ink);background:none;border:0;border-radius:10px;font-weight:600;overflow-wrap:anywhere}
+li{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;padding:.35rem 0;border-bottom:1px solid var(--line)}
+.name{flex:1 1 9rem;min-width:0;display:block;text-align:left;padding:.5rem .25rem;color:var(--ink);background:none;border:0;border-radius:10px;font-weight:600;overflow-wrap:anywhere}
 .name small{display:block;font-weight:400;color:var(--dim)}
 #files{position:absolute;width:1px;height:1px;min-height:0;opacity:0;padding:0;margin:0}#files:focus-visible+label{outline:3px solid var(--ok);outline-offset:2px}
 </style></head><body>
-<header><div class="top"><svg viewBox="0 0 32 26" aria-hidden="true"><rect x="1" y="8.5" width="4" height="9" rx="2"/><rect x="7.4" y="4.5" width="4" height="17" rx="2"/><rect x="13.8" y="1" width="4" height="24" rx="2"/><rect x="20.2" y="4.5" width="4" height="17" rx="2"/><rect x="26.6" y="8.5" width="4" height="9" rx="2"/></svg><b>BlueSync</b></div>
-<h1 id="title">Shared folder</h1><p class="dim" id="st" role="status">Opening…</p>
-<div class="row"><button id="up" hidden>Up</button><a class="btn" id="pair" href="/" hidden>Pair this device</a><button id="again" hidden>Try again</button></div></header>
-<main><div id="send" hidden><input id="files" type="file" multiple><label for="files" class="btn">Add files here</label></div>
-<ul id="list"></ul></main>
+<header class="head"><svg viewBox="0 0 35 28" aria-hidden="true"><path d="M0 9.5h5v9H0zM7.5 5.5h5v17h-5zM15 2h5v24h-5zM22.5 5.5h5v17h-5zM30 9.5h5v9h-5z"/></svg><b>BlueSync</b></header>
+<main><div class="pine rest"><h1 id="title">Shared folder</h1><p class="dim" id="st" role="status">Opening…</p>
+<div class="row"><button id="up" hidden>Up</button><a class="btn" id="pair" href="/" hidden>Pair this device</a><button id="again" hidden>Try again</button></div></div>
+<div class="rest"><div id="send" hidden><input id="files" type="file" multiple><label for="files" class="btn">Add files here</label></div>
+<ul id="list"></ul></div></main>
 <script>
 // Answers: crates/engine/src/access.rs. The folder that is open is the part after # in the address.
 const shows = /\.(jpe?g|png|gif|webp|mp3|m4a|wav|ogg|flac|mp4|m4v|mov|webm|pdf)$/i;
