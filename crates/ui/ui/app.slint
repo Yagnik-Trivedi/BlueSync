@@ -34,13 +34,39 @@ global Theme {
     out property <color> bad: dark ? #ff8f87 : #b3261e;
 }
 
-// How long things move. `animate` follows Windows' "Animation effects" switch by itself.
+// How things move, from the design's motion board. `animate` follows Windows' "Animation
+// effects" switch by itself.
 global Motion {
-    out property <duration> hover: 100ms;
-    out property <duration> press: 80ms;
-    out property <duration> page: 160ms;
-    // Half a beat: the pulse goes up and down again.
+    out property <duration> hover: 120ms;
+    out property <duration> press: 90ms;
+    out property <duration> color: 200ms;
+    out property <duration> fade: 180ms;
+    out property <duration> step: 1200ms;
+    // Half a beat: the bars go up and down again.
     out property <duration> beat: 1200ms;
+
+    // Up and down once, between `from` and `to`.
+    public pure function hop(t: float, from: float, top: float, to: float, height: float) -> float {
+        if (t <= from || t >= to) {
+            return 0;
+        }
+        return height * self.soft(t < top ? (t - from) / (top - from) : (to - t) / (to - top));
+    }
+    pure function soft(x: float) -> float {
+        return x * x * (3 - 2 * x);
+    }
+    pure function own(n: int, t: float) -> float {
+        if (n == 0) { return hop(t, 0, 0.12, 0.26, 20) + hop(t, 0.26, 0.38, 0.52, 14); }
+        if (n == 1) { return hop(t, 0.08, 0.2, 0.34, 22) + hop(t, 0.34, 0.46, 0.58, 11); }
+        if (n == 2) { return hop(t, 0, 0.16, 0.32, 18) + hop(t, 0.32, 0.44, 0.56, 10); }
+        if (n == 3) { return hop(t, 0, 0.06, 0.16, 12) + hop(t, 0.16, 0.32, 0.48, 20); }
+        return hop(t, 0.12, 0.24, 0.4, 15) + hop(t, 0.4, 0.5, 0.6, 10);
+    }
+    // "Falling into step", t from 0 to 1: every bar hops twice in its own time, then all
+    // together. Returns how high bar `i` is.
+    public pure function falling(i: int, t: float) -> float {
+        return own(mod(i, 5), t) + hop(t, 0.66, 0.82, 1, 16);
+    }
 }
 
 component Label inherits Text {
@@ -312,8 +338,8 @@ component Tab inherits Rectangle {
 // One bar of the logo: the volume of one device.
 component Fader inherits Rectangle {
     in property <Dev> dev;
-    // 0 to 1, the same on every device.
-    in property <float> beat;
+    // Only then a playing device turns green.
+    in property <bool> in-step;
     callback set(float);
 
     property <length> play: root.height - root.width;
@@ -339,7 +365,8 @@ component Fader inherits Rectangle {
         y: parent.height - self.height;
         height: root.width + play * dev.volume;
         border-radius: 50px;
-        background: dev.state == 3 ? Theme.leaf.mix(white, 1 - 0.2 * beat) : #7fb5a4;
+        background: dev.state == 3 && in-step ? Theme.leaf : Theme.mint;
+        animate background { duration: Motion.color; easing: ease-out; }
     }
     Text {
         y: parent.height - 50px - self.height / 2;
@@ -428,7 +455,8 @@ component Device inherits VerticalLayout {
     in property <bool> theater;
     in property <bool> running;
     in property <length> bar-height;
-    in property <float> beat;
+    in property <length> lift;
+    in property <bool> in-step;
     callback toggled(bool);
     callback delay-changed(float);
     callback volume-changed(float);
@@ -444,11 +472,16 @@ component Device inherits VerticalLayout {
 
     HorizontalLayout {
         alignment: center;
-        Fader {
+        Rectangle {
+            width: 100px;
             height: bar-height;
-            dev: root.dev;
-            beat: root.beat;
-            set(v) => { volume-changed(v); }
+            Fader {
+                y: -lift;
+                height: bar-height;
+                dev: root.dev;
+                in-step: root.in-step;
+                set(v) => { volume-changed(v); }
+            }
         }
     }
     Text {
@@ -505,6 +538,11 @@ component Qr inherits Rectangle {
     height: size;
     border-radius: 14px;
     background: white;
+    // It only fades: a camera must be able to read it at once.
+    property <float> shown: 0;
+    animate shown { duration: Motion.fade; easing: ease-out; }
+    opacity: shown;
+    init => { shown = 1; }
     Image {
         width: size - 8px;
         height: self.width;
@@ -824,6 +862,12 @@ export global ShareUi {
     callback set-access(bool);
     callback unpair(int);
     callback get-tailscale();
+    // Empty: none is shared.
+    in property <string> folder;
+    in property <string> folder-note;
+    callback choose-folder();
+    callback folder-chosen(string);
+    callback stop-folder();
 }
 
 // What the Online room page shows and does (room.rs).
@@ -981,6 +1025,20 @@ component SharePage inherits HorizontalLayout {
                     spacing: 8px;
                     Label { text: d; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; }
                     Btn { text: "Remove"; label: "Remove " + d; clicked => { ShareUi.unpair(i); } }
+                }
+                if ShareUi.access: Line { }
+                if ShareUi.access: Heading { text: "Shared folder"; }
+                if ShareUi.access: Dim {
+                    text: ShareUi.folder == ""
+                        ? "Choose one folder that your paired devices may open in their browser. They can save and add files, but not change or delete any."
+                        : "Your paired devices can open this folder, also while this PC is locked. They can save and add files, but not change or delete any.";
+                }
+                if ShareUi.access && ShareUi.folder != "": Label { text: ShareUi.folder; font-weight: 600; wrap: char-wrap; }
+                if ShareUi.access && ShareUi.folder != "" && ShareUi.access-url != "": Label { text: "On the paired device, open " + ShareUi.access-url + "files"; }
+                if ShareUi.access && ShareUi.folder-note != "": Label { text: ShareUi.folder-note; }
+                if ShareUi.access: Row {
+                    Btn { text: ShareUi.folder == "" ? "Share a folder" : "Choose another folder"; clicked => { ShareUi.choose-folder(); } }
+                    if ShareUi.folder != "": Btn { text: "Stop sharing"; label: "Stop sharing the folder"; clicked => { ShareUi.stop-folder(); } }
                 }
             }
         }
@@ -1180,36 +1238,47 @@ export component App inherits Window {
     callback cast-next-monitor();
     in-out property <bool> autostart;
     callback set-autostart(bool);
+    // Minimised or only in the tray: nothing moves.
+    in property <bool> away;
     // No pulse.
     in-out property <bool> calm;
     callback set-calm(bool);
 
     // Not a level meter: it only says that all devices play the same moment.
-    property <bool> pulsing: running && !calm;
-    property <float> beat: pulsing ? 1 : 0;
-    animate beat {
-        duration: Motion.beat;
-        easing: ease-in-out;
-        direction: alternate;
-        iteration-count: pulsing ? -1 : 1;
+    // A timer instead of an endless `animate`, which draws as often as the screen can: at
+    // 240 Hz that took 17 % of a processor core for as long as something plays.
+    property <bool> pulsing: running && in-step && !calm && animations && !away;
+    property <int> ticks;
+    property <float> beat: pulsing ? Motion.hop(ticks * 50ms / (2 * Motion.beat), 0, 0.5, 1, 1) : 0;
+    Timer {
+        interval: 50ms;
+        running: pulsing;
+        triggered => { ticks = mod(ticks + 1, 48); }
+    }
+
+    // "Falling into step": 0 to 1, once at each start. It never delays the sound.
+    property <float> step: 1;
+    property <bool> stepping: true;
+    // Off in Windows: then `step` is at its end at once. Noticed at each start.
+    property <bool> animations;
+    property <bool> in-step: step >= 1;
+    animate step { enabled: stepping; duration: Motion.step; }
+    changed running => {
+        if (running) {
+            stepping = false;
+            step = 0;
+            stepping = true;
+            step = 1;
+            animations = step < 1;
+            ticks = 0;
+        }
     }
 
     property <length> bar-height: theater ? 150px : clamp(root.height - 470px, 130px, 280px);
     // 0 sound (earphones or theater), 1 online room, 2 share screen
     in-out property <int> page;
 
-    property <float> shown: 1;
-    property <bool> fading: true;
-    animate shown { enabled: fading; duration: Motion.page; easing: ease-out; }
-
     function show-page(p: int, t: bool) {
-        if (page == p && theater == t) {
-            return;
-        }
-        fading = false;
-        shown = 0;
-        fading = true;
-        shown = 1;
         page = p;
         if (theater != t) {
             theater = t;
@@ -1236,7 +1305,7 @@ export component App inherits Window {
                     toggled => { set-autostart(self.checked); }
                 }
                 Check {
-                    text: "Calm mode: the bars don't pulse while playing";
+                    text: "Calm mode: the bars stand still while playing";
                     checked <=> calm;
                     toggled => { set-calm(self.checked); }
                 }
@@ -1294,11 +1363,10 @@ export component App inherits Window {
             }
         }
 
-        if page == 2: SharePage { vertical-stretch: 1; opacity: shown; }
-        if page == 1: RoomPage { vertical-stretch: 1; opacity: shown; }
+        if page == 2: SharePage { vertical-stretch: 1; }
+        if page == 1: RoomPage { vertical-stretch: 1; }
         if page == 0: HorizontalLayout {
             vertical-stretch: 1;
-            opacity: shown;
             padding-left: 28px;
             padding-right: 28px;
             padding-bottom: 18px;
@@ -1346,7 +1414,9 @@ export component App inherits Window {
                                 theater: root.theater;
                                 running: root.running;
                                 bar-height: root.bar-height;
-                                beat: root.beat;
+                                // The bars hop lower than in the design's big picture, as it says.
+                                lift: 4px * beat + 0.45px * Motion.falling(i, step);
+                                in-step: root.in-step;
                                 toggled(on) => { root.toggle(i, on); }
                                 delay-changed(v) => { root.set-delay(i, v); }
                                 volume-changed(v) => { root.set-volume(i, v); }

@@ -3,6 +3,7 @@
 pub mod access;
 pub mod cast;
 pub mod clip;
+mod folder;
 pub mod platform;
 pub mod remote;
 pub mod room;

@@ -13,6 +13,7 @@ button{font:600 .95rem system-ui,sans-serif;color:#fff;background:#2b6156;border
 button.on,#go{color:#10211d;background:#ffc23d}#go{width:100%;padding:1rem}:focus-visible{outline:3px solid #ffc23d}
 #view{flex:1;min-height:0;position:relative;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #pic{position:absolute;left:0;top:0;transform-origin:0 0}
+#start a{color:#3ecfa8;display:inline-block;padding:.7rem 0}
 #keys{display:flex;gap:.4rem;padding:.4rem;overflow-x:auto;flex:none}
 #more{position:fixed;inset:0;z-index:5;background:#000a;display:grid;place-items:center;padding:1rem;overflow:auto}
 #more>div{background:#08352c;border-radius:26px;padding:1rem;width:100%;max-width:30rem}
@@ -22,7 +23,7 @@ button.on,#go{color:#10211d;background:#ffc23d}#go{width:100%;padding:1rem}:focu
 #type{position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;padding:0;border:0;font-size:16px}
 </style></head><body>
 <div id="start"><h1>Control this PC</h1><p id="st" role="status"></p><p id="number" hidden></p>
-<div id="form"><label>Name of this phone<input id="who" maxlength="40" autocomplete="off"></label><button id="go">Connect</button></div></div>
+<div id="form"><label>Name of this phone<input id="who" maxlength="40" autocomplete="off"></label><button id="go">Connect</button></div><p><a href="/files">Open the shared folder</a></p></div>
 <div id="view" hidden><canvas id="pic" role="img" aria-label="The PC's screen"></canvas></div>
 <div id="keys" hidden>
 <button id="kb">Keyboard</button><button id="rc">Right click</button><button data-k="27">Esc</button><button data-k="9">Tab</button>
@@ -36,7 +37,7 @@ button.on,#go{color:#10211d;background:#ffc23d}#go{width:100%;padding:1rem}:focu
 <textarea id="text" rows="5" aria-label="Text" placeholder="Text from the PC appears here, or write text for the PC"></textarea>
 <p class="row"><button id="copy">Copy to this phone</button><button id="put">Paste on the PC</button></p>
 <label>Send files to the PC<input id="files" type="file" multiple></label>
-<button id="done">Close</button></div></div>
+<p class="row"><button id="done">Close</button><button onclick="location.href='/files'">Open the shared folder</button></p></div></div>
 <textarea id="type" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Type on the PC" tabindex="-1"></textarea>
 <script>
 /*shared.js*/

@@ -44,12 +44,12 @@ Footer: "BlueSync 0.1.0, early test version", source code, report a problem, lic
 
 EARPHONES and THEATER: per device volume with %, name, status, delay in ms with - and +, "Use it" / "Leave out"; "Start" / "Stop"; "Capture sound from"; "Test clicks"; "Align with the mic". Theater adds QR code, room code, address, connected phones, chat, "Show my screen on the phones", "Next monitor".
 ONLINE ROOM: QR code, code, "Copy link", "Show my screen", "Let nobody new in", playing now, "Up next", chat, guests with remove, "Close the room", "Have a code?" with "Join".
-SHARE SCREEN: share this PC, connect to another PC, access from anywhere with paired phones and "Remove".
+SHARE SCREEN: share this PC, connect to another PC, access from anywhere with paired phones and "Remove"; one shared folder for paired devices: "Share a folder", its path and address, "Choose another folder", "Stop sharing".
 SMALL WINDOWS: the allow-access question (calm, "Don't allow" as easy to press as the rest, scam warning), the bar with "Stop", the viewer, the message pop-up, Settings with "Start with Windows", "Calm mode", credits and a 90 px high space for the required Slint badge.
 Show empty, waiting, active, full and error states.
 
 2. PHONE WEB PAGES, 390 x 844; the room also at 1280 x 800
-Theater page: name, room code, one big Start; then status, volume, delay, the laptop's screen, message, "Get the app". Room page: one sentence saying what this is, name, Join; then playing now, volume, delay, screen, "What should play next?", requests, chat, people, Leave. PC control page: large picture, key row, one-time gesture hint. Include wrong code, reconnecting and closed.
+Theater page: name, room code, one big Start; then status, volume, delay, the laptop's screen, message, "Get the app". Room page: one sentence saying what this is, name, Join; then playing now, volume, delay, screen, "What should play next?", requests, chat, people, Leave. PC control page: large picture, key row, one-time gesture hint. Files page for the shared folder: folders and files with size and date, "Up", "Save", "Add files here"; states: empty, not paired ("Pair this device"), no folder shared, PC does not answer. Devices cannot change or delete files. Include wrong code, reconnecting and closed.
 
 3. ANDROID APP, light and dark
 Main action "Play along with a laptop". Then: message everyone, host an online room, play this phone's sound, my PC from anywhere, short guides. Keep warnings beside their buttons: everything the phone plays is sent; some apps, like Spotify, do not allow it; keep the phone unlocked while hosting. The app is 0.26 MB and must stay tiny: vector icons only.

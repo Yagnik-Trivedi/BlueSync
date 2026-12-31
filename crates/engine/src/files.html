@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0c4a3e"><title>BlueSync files</title>
+<style>
+/*shared.css*/
+ul{list-style:none;margin:0;padding:0}li{display:flex;gap:.5rem;align-items:center;padding:.35rem 0;border-bottom:1px solid var(--line)}
+main .name{flex:1;min-width:0;display:block;text-align:left;padding:.5rem .25rem;color:var(--ink);background:none;border-radius:12px;font-weight:600;overflow-wrap:anywhere}
+.name small{display:block;font-weight:400;color:var(--dim)}
+#files{position:absolute;width:1px;height:1px;min-height:0;opacity:0;padding:0;margin:0}#files:focus-visible+label{outline:3px solid var(--pine);outline-offset:2px}
+</style></head><body>
+<header><div class="top"><svg viewBox="0 0 32 26" aria-hidden="true"><rect x="1" y="8.5" width="4" height="9" rx="2"/><rect x="7.4" y="4.5" width="4" height="17" rx="2"/><rect x="13.8" y="1" width="4" height="24" rx="2"/><rect x="20.2" y="4.5" width="4" height="17" rx="2"/><rect x="26.6" y="8.5" width="4" height="9" rx="2"/></svg><b>BlueSync</b></div>
+<h1 id="title">Shared folder</h1><p class="dim" id="st" role="status">Opening…</p>
+<div class="row"><button id="up" hidden>Up</button><a class="btn" id="pair" href="/" hidden>Pair this device</a><button id="again" hidden>Try again</button></div></header>
+<main><div id="send" hidden><input id="files" type="file" multiple><label for="files" class="btn">Add files here</label></div>
+<ul id="list"></ul></main>
+<script>
+// Answers: crates/engine/src/access.rs. The folder that is open is the part after # in the address.
+const shows = /\.(jpe?g|png|gif|webp|mp3|m4a|wav|ogg|flac|mp4|m4v|mov|webm|pdf)$/i;
+const ask = (url, more) => fetch(url, { cache: 'no-store', headers: { 'X-Token': localStorage.bsToken || '' }, ...more });
+const here = () => { try { return decodeURIComponent(location.hash.slice(1)); } catch { return ''; } };
+const go = path => { location.hash = encodeURIComponent(path); };
+const size = n => { let u = 0; while (n >= 1000 && u < 4) { n /= 1000; u++; } return (u && n < 10 ? n.toFixed(1) : Math.round(n)) + ' ' + ['bytes', 'KB', 'MB', 'GB', 'TB'][u]; };
+let turn = 0;
+async function load(done) {
+  const mine = ++turn, path = here();
+  title.textContent = path.split('/').pop() || 'Shared folder'; up.hidden = !path;
+  list.textContent = ''; send.hidden = pair.hidden = again.hidden = true; st.textContent = 'Opening…';
+  let r, text;
+  try { r = await ask('/folder?path=' + encodeURIComponent(path)); text = await r.text(); }
+  catch { if (mine === turn) { st.textContent = 'The PC does not answer. It must be on and awake, with BlueSync running and Tailscale connected on both.'; again.hidden = false; } return; }
+  if (mine !== turn) return;
+  if (!r.ok) { st.textContent = text; pair.hidden = r.status !== 403; again.hidden = r.status === 403; return; }
+  const all = text.split('\n').filter(Boolean).map(l => { const [kind, bytes, ms, name] = l.split('\t'); return { dir: kind === 'd', bytes: +bytes, ms: +ms, name }; });
+  all.sort((a, b) => b.dir - a.dir || a.name.localeCompare(b.name, undefined, { numeric: true }));
+  st.textContent = done || (all.length ? all.length + (all.length === 1 ? ' item' : ' items') : 'This folder is empty.'); send.hidden = false;
+  list.append(...all.map(f => {
+    const li = document.createElement('li'), b = document.createElement('button'), info = document.createElement('small'), full = path ? path + '/' + f.name : f.name;
+    b.className = 'name'; b.textContent = f.name; b.append(info);
+    info.textContent = f.dir ? 'Folder' : size(f.bytes) + ', ' + new Date(f.ms).toLocaleDateString();
+    b.onclick = () => f.dir ? go(full) : fetchFile(full, shows.test(f.name)); li.append(b);
+    if (!f.dir) { const s = document.createElement('button'); s.textContent = 'Save'; s.setAttribute('aria-label', 'Save ' + f.name); s.onclick = () => fetchFile(full, false); li.append(s); }
+    return li;
+  }));
+}
+async function fetchFile(path, show) {
+  try {
+    const r = await ask('/folder/get?path=' + encodeURIComponent(path)), t = await r.text();
+    if (r.ok) location.href = '/file/' + t + (show ? '?open' : ''); else st.textContent = t;
+  } catch { st.textContent = 'The PC does not answer.'; }
+}
+up.onclick = () => go(here().split('/').slice(0, -1).join('/'));
+again.onclick = () => load(); onhashchange = () => load();
+files.onchange = async () => {
+  const path = here(); let said = '';
+  for (const f of files.files) {
+    st.textContent = `Sending ${f.name}…`;
+    try {
+      const r = await ask(`/folder?path=${encodeURIComponent(path)}&name=${encodeURIComponent(f.name)}`, { method: 'POST', body: f });
+      said = await r.text(); if (!r.ok) break;
+    } catch { said = `${f.name} was not sent: connection lost.`; break; }
+  }
+  files.value = ''; load(said);
+};
+load();
+</script></body></html>

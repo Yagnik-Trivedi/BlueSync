@@ -2,7 +2,7 @@
 //! (`id<TAB>delay_ms<TAB>volume<TAB>on`), and `last.txt` (Theater mode 0/1, source id, page).
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::access::Device;
 
@@ -120,6 +120,17 @@ pub fn load_access() -> bool {
 
 pub fn save_access(on: bool) -> std::io::Result<()> {
     save_switch("access.txt", on)
+}
+
+/// The folder that paired devices may open.
+pub fn load_folder() -> Option<PathBuf> {
+    let text = std::fs::read_to_string(path("folder.txt")).ok()?;
+    Some(PathBuf::from(text)).filter(|p| p.is_absolute())
+}
+
+pub fn save_folder(folder: Option<&Path>) -> std::io::Result<()> {
+    let text = folder.map(|f| f.to_string_lossy()).unwrap_or_default();
+    write("folder.txt", &text)
 }
 
 fn load_switch(file: &str) -> bool {

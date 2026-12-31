@@ -603,6 +603,7 @@ fn tick(
 ) {
     save(app, s);
     count_chosen(app, devs);
+    app.set_away(app.window().is_minimized() || !app.window().is_visible());
     let result = s.aligned.as_ref().and_then(|rx| match rx.try_recv() {
         Ok(r) => Some(r),
         Err(mpsc::TryRecvError::Empty) => None,

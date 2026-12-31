@@ -138,6 +138,10 @@ impl Saving {
         let home = std::env::var_os("USERPROFILE").ok_or(io::ErrorKind::NotFound)?;
         let dir = Path::new(&home).join("Downloads").join("BlueSync");
         std::fs::create_dir_all(&dir)?;
+        Saving::within(&dir, name)
+    }
+
+    pub fn within(dir: &Path, name: &str) -> io::Result<Saving> {
         let name = safe_name(name);
         let mut n = 0;
         loop {

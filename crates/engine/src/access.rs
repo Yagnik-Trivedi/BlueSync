@@ -7,6 +7,8 @@
 //! Stop is on top: no bar, no picture and no input.
 //!
 //! - Browser page (remote.html) + WebSocket `/remote`: the phone controls this PC.
+//! - Browser page (files.html) at `/files`: a paired device opens the one folder chosen in
+//!   the app (folder.rs), and can add files but not change or delete any. No bar for this.
 //! - Raw TCP starting with `PHONE_MAGIC`, then `len u32 | message`: the Android app shows
 //!   the phone's screen here and takes taps from this PC.
 //!
@@ -20,9 +22,9 @@
 //!               Touch 11|ms u32|(x u16|y u16)…   Button 12|n   Text 13|utf-8   Erase 14   Enter 15
 
 use std::collections::HashMap;
-use std::io::{self, Read, Write};
+use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::net::{IpAddr, Ipv4Addr, Shutdown, SocketAddr, TcpListener, TcpStream};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
@@ -35,10 +37,11 @@ use crate::remote::{Picture, clean_name, decode_input};
 use crate::screen::{Injector, Input};
 use crate::sender::{is_timeout, lock, random_code, with_shared};
 use crate::sound::Tap;
-use crate::{platform, store};
+use crate::{folder, platform, store};
 
 pub const PORT: u16 = 49404;
 const PAGE: &str = include_str!("remote.html");
+const FILES_PAGE: &str = include_str!("files.html");
 const PHONE_MAGIC: &[u8; 8] = b"BSPHONE1";
 const TOKEN_CHARS: usize = 64;
 const MAX_CONNECTIONS: usize = 16;
@@ -89,6 +92,15 @@ struct State {
     phone: Option<Arc<PhoneLink>>,
 }
 
+/// A file that one device may fetch for a while. Taking it out ends a running download.
+struct Offer {
+    path: PathBuf,
+    to: IpAddr,
+    since: Instant,
+    /// From the shared folder, not from the clipboard.
+    from_folder: bool,
+}
+
 struct Shared {
     stop: AtomicBool,
     bar_up: AtomicBool,
@@ -98,8 +110,8 @@ struct Shared {
     devices: Mutex<Vec<Device>>,
     denied: Mutex<HashMap<IpAddr, Instant>>,
     cast: Arc<Cast>,
-    /// Files copied on this PC that a phone may fetch: id → (file, phone, since).
-    offers: Mutex<HashMap<String, (PathBuf, IpAddr, Instant)>>,
+    offers: Mutex<HashMap<String, Offer>>,
+    folder: Mutex<Option<PathBuf>>,
 }
 
 pub struct Access(Arc<Shared>);
@@ -116,6 +128,7 @@ impl Access {
             denied: Mutex::default(),
             cast: Arc::default(),
             offers: Mutex::default(),
+            folder: Mutex::new(store::load_folder()),
         });
         shared.cast.set_on(true); // captures only while a phone is connected
         let s = shared.clone();
@@ -168,8 +181,22 @@ impl Access {
     /// Takes a device's access away; it is disconnected at once.
     pub fn remove(&self, token: &str) -> io::Result<()> {
         let mut d = lock(&self.0.devices);
+        if let Some(gone) = d.iter().find(|d| d.token == token) {
+            lock(&self.0.offers).retain(|_, o| o.to.to_string() != gone.ip);
+        }
         d.retain(|d| d.token != token);
         store::save_paired(&d)
+    }
+
+    pub fn folder(&self) -> Option<PathBuf> {
+        lock(&self.0.folder).clone()
+    }
+
+    /// Shares this folder instead of the last one, or none. Running downloads end.
+    pub fn set_folder(&self, folder: Option<PathBuf>) -> io::Result<()> {
+        store::save_folder(folder.as_deref())?;
+        self.0.share_folder(folder);
+        Ok(())
     }
 
     pub fn stop(&self) {
@@ -178,6 +205,41 @@ impl Access {
         if let Some(p) = &lock(&self.0.state).phone {
             p.close();
         }
+    }
+}
+
+impl Shared {
+    fn share_folder(&self, folder: Option<PathBuf>) {
+        *lock(&self.folder) = folder;
+        lock(&self.offers).retain(|_, o| !o.from_folder);
+    }
+
+    fn offer(&self, path: PathBuf, to: IpAddr, from_folder: bool) -> Option<String> {
+        let id = new_token()?;
+        let mut offers = lock(&self.offers);
+        offers.retain(|_, o| o.since.elapsed() < OFFER_FOR);
+        let since = Instant::now();
+        offers.insert(
+            id.clone(),
+            Offer {
+                path,
+                to,
+                since,
+                from_folder,
+            },
+        );
+        Some(id)
+    }
+
+    /// Renews the offer while it is used; false once it was taken back.
+    fn still_offered(&self, id: &str) -> bool {
+        let mut offers = lock(&self.offers);
+        let offer = offers.get_mut(id).filter(|_| !self.stop.load(Relaxed));
+        offer.map(|o| o.since = Instant::now()).is_some()
+    }
+
+    fn is_paired(&self, token: &str, ip: IpAddr) -> bool {
+        (lock(&self.devices).iter()).any(|d| same(&d.token, token) && d.ip == ip.to_string())
     }
 }
 
@@ -312,7 +374,7 @@ pub(crate) fn to_url(s: &str) -> String {
 
 fn reply(tcp: &mut TcpStream, status: &str, text: &str) {
     let r = format!(
-        "HTTP/1.1 {status}\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{text}",
+        "HTTP/1.1 {status}\r\nContent-Type: text/plain; charset=utf-8\r\nX-Content-Type-Options: nosniff\r\nCache-Control: no-store\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{text}",
         text.len()
     );
     let _ = tcp.write_all(r.as_bytes());
@@ -322,34 +384,112 @@ fn serve_http(tcp: &mut TcpStream, ip: IpAddr, shared: &Shared) {
     let Ok(head) = read_head(tcp) else { return };
     let path = head.split(' ').nth(1).unwrap_or_default().to_string();
     if let Some(id) = path.strip_prefix("/file/") {
-        let offer = lock(&shared.offers).get(id).cloned();
-        match offer.filter(|(_, to, since)| *to == ip && since.elapsed() < OFFER_FOR) {
-            Some((file, ..)) if head.starts_with("GET ") => send_file(tcp, &file),
+        let (id, show) = match id.strip_suffix("?open") {
+            Some(id) => (id, true),
+            None => (id, false),
+        };
+        let file = (lock(&shared.offers).get(id))
+            .filter(|o| o.to == ip && o.since.elapsed() < OFFER_FOR)
+            .map(|o| o.path.clone());
+        match file {
+            Some(file) if head.starts_with("GET ") => {
+                let range = header(&head, "range");
+                send_file(tcp, &file, range, show, || shared.still_offered(id));
+            }
             _ => reply(tcp, "404 Not Found", "This link is too old. Get it again."),
         }
     } else if let Some(name) = path.strip_prefix("/file?name=") {
         // Only from a paired phone that controls this PC right now, with the bar on screen.
         let token = header(&head, "x-token").unwrap_or_default();
-        let paired =
-            (lock(&shared.devices).iter()).any(|d| same(&d.token, token) && d.ip == ip.to_string());
+        let paired = shared.is_paired(token, ip);
         let on = shared.bar_up.load(Relaxed) && !lock(&shared.state).active.is_empty();
         let len = header(&head, "content-length").and_then(|v| v.parse::<u64>().ok());
         match len {
             Some(len) if paired && on && head.starts_with("POST ") && len <= MAX_FILE_BYTES => {
-                match save_file(tcp, &from_url(name), len) {
+                match Saving::new(&from_url(name)).and_then(|f| save_file(tcp, f, len, || true)) {
                     Ok(name) => reply(tcp, "200 OK", &format!("{name} is in Downloads\\BlueSync.")),
                     Err(e) => reply(tcp, "500 Error", &format!("Not saved: {e}")),
                 }
             }
             _ => reply(tcp, "403 Forbidden", "Not allowed."),
         }
+    } else if path == "/files" {
+        page(tcp, FILES_PAGE);
+    } else if path.starts_with("/folder") {
+        serve_folder(tcp, &head, &path, ip, shared);
     } else {
         page(tcp, PAGE);
     }
 }
 
-fn save_file(tcp: &mut TcpStream, name: &str, len: u64) -> io::Result<String> {
-    let mut file = Saving::new(name)?;
+/// `GET /folder?path=…` lists, `GET /folder/get?path=…` gives the id of a file for `/file/`,
+/// `POST /folder?path=…&name=…` adds a file. The page sends the token in a header, which no
+/// other website can do.
+fn serve_folder(tcp: &mut TcpStream, head: &str, url: &str, ip: IpAddr, shared: &Shared) {
+    let token = header(head, "x-token").unwrap_or_default();
+    if !shared.is_paired(token, ip) {
+        reply(
+            tcp,
+            "403 Forbidden",
+            "This device is not paired with the PC yet.",
+        );
+        return;
+    }
+    let Some(root) = lock(&shared.folder).clone() else {
+        reply(
+            tcp,
+            "404 Not Found",
+            "No folder is shared. Choose one in BlueSync on the PC, under Share screen.",
+        );
+        return;
+    };
+    platform::keep_awake(); // until this thread ends
+    let (what, query) = url.split_once('?').unwrap_or((url, ""));
+    let value = |key: &str| {
+        (query.split('&'))
+            .find_map(|p| p.strip_prefix(key)?.strip_prefix('='))
+            .map(from_url)
+    };
+    let Ok(path) = folder::resolve(&root, &value("path").unwrap_or_default()) else {
+        reply(tcp, "404 Not Found", "It is not there any more.");
+        return;
+    };
+    let len = header(head, "content-length").and_then(|v| v.parse::<u64>().ok());
+    match (head.split(' ').next(), what, value("name")) {
+        (Some("GET"), "/folder", _) => match folder::list(&path) {
+            Ok(text) => reply(tcp, "200 OK", &text),
+            Err(e) => reply(tcp, "500 Error", &format!("Windows cannot open it: {e}")),
+        },
+        (Some("GET"), "/folder/get", _) if path.is_file() => match shared.offer(path, ip, true) {
+            Some(id) => reply(tcp, "200 OK", &id),
+            None => reply(tcp, "500 Error", "Please try again."),
+        },
+        (Some("POST"), "/folder", Some(name)) if path.is_dir() => {
+            let Some(len) = len.filter(|l| *l <= MAX_FILE_BYTES) else {
+                reply(tcp, "413 Too Large", "Files can have at most 4 GB.");
+                return;
+            };
+            let allowed = || {
+                !shared.stop.load(Relaxed)
+                    && shared.is_paired(token, ip)
+                    && lock(&shared.folder).as_ref() == Some(&root)
+            };
+            match Saving::within(&path, &name).and_then(|f| save_file(tcp, f, len, allowed)) {
+                Ok(name) => reply(tcp, "200 OK", &format!("{name} is on the PC.")),
+                Err(e) => reply(tcp, "500 Error", &format!("Not saved: {e}")),
+            }
+        }
+        _ => reply(tcp, "400 Bad Request", "That does not work."),
+    }
+}
+
+/// `allowed` is asked again and again; a file that is cut off is removed.
+fn save_file(
+    tcp: &mut TcpStream,
+    mut file: Saving,
+    len: u64,
+    allowed: impl Fn() -> bool,
+) -> io::Result<String> {
     let (mut left, mut buf) = (len, vec![0; 256 * 1024]);
     while left > 0 {
         let want = buf.len().min(left.try_into().unwrap_or(usize::MAX));
@@ -357,24 +497,63 @@ fn save_file(tcp: &mut TcpStream, name: &str, len: u64) -> io::Result<String> {
         if n == 0 {
             return Err(io::ErrorKind::UnexpectedEof.into());
         }
+        if !allowed() {
+            return Err(io::Error::other("the PC does not allow it any more"));
+        }
         file.write(&buf[..n])?;
         left -= n as u64;
     }
     file.finish()
 }
 
-fn send_file(tcp: &mut TcpStream, path: &std::path::Path) {
+/// `show`: the browser may display it, if it is a harmless type. Players ask for a part of
+/// the file (`range`) to jump to a place.
+fn send_file(
+    tcp: &mut TcpStream,
+    path: &Path,
+    range: Option<&str>,
+    show: bool,
+    allowed: impl Fn() -> bool,
+) {
     let opened = std::fs::File::open(path).and_then(|f| Ok((f.metadata()?.len(), f)));
-    let Ok((len, file)) = opened else {
+    let Ok((len, mut file)) = opened else {
         reply(tcp, "404 Not Found", "The file is gone.");
         return;
     };
+    let Ok(part) = folder::range(range, len) else {
+        reply(tcp, "416 Range Not Satisfiable", "");
+        return;
+    };
+    let (first, mut left) = part.unwrap_or((0, len));
+    if file.seek(SeekFrom::Start(first)).is_err() {
+        return;
+    }
+    let status = match part {
+        Some((a, n)) => format!(
+            "206 Partial Content\r\nContent-Range: bytes {a}-{}/{len}",
+            a + n - 1
+        ),
+        None => "200 OK".into(),
+    };
+    let (kind, how) = match folder::media_type(path).filter(|_| show) {
+        Some(kind) => (kind, "inline"),
+        None => ("application/octet-stream", "attachment"),
+    };
     let name = to_url(&path.file_name().unwrap_or_default().to_string_lossy());
     let head = format!(
-        "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nX-Content-Type-Options: nosniff\r\nContent-Disposition: attachment; filename*=UTF-8''{name}\r\nContent-Length: {len}\r\nConnection: close\r\n\r\n"
+        "HTTP/1.1 {status}\r\nContent-Type: {kind}\r\nX-Content-Type-Options: nosniff\r\nCache-Control: no-store\r\nAccept-Ranges: bytes\r\nContent-Disposition: {how}; filename*=UTF-8''{name}\r\nContent-Length: {left}\r\nConnection: close\r\n\r\n"
     );
-    if tcp.write_all(head.as_bytes()).is_ok() {
-        let _ = io::copy(&mut file.take(len), tcp);
+    if tcp.write_all(head.as_bytes()).is_err() {
+        return;
+    }
+    platform::keep_awake(); // until this thread ends
+    let mut buf = vec![0; 256 * 1024];
+    while left > 0 && allowed() {
+        let want = buf.len().min(left.try_into().unwrap_or(usize::MAX));
+        match file.read(&mut buf[..want]) {
+            Ok(n) if n > 0 && tcp.write_all(&buf[..n]).is_ok() => left -= n as u64,
+            _ => return,
+        }
     }
 }
 
@@ -586,13 +765,10 @@ fn clipboard(shared: &Shared, device: &Device) -> Vec<Vec<u8>> {
         Err(e) => return vec![say(18, &format!("The PC's clipboard is busy: {e}"))],
     };
     let Ok(ip) = ip else { return Vec::new() };
-    let mut offers = lock(&shared.offers);
-    offers.retain(|_, (_, _, since)| since.elapsed() < OFFER_FOR);
     (files.into_iter())
         .filter_map(|f| {
-            let (id, name) = (new_token()?, f.file_name()?.to_string_lossy().into_owned());
-            offers.insert(id.clone(), (f, ip, Instant::now()));
-            Some(say(17, &(id + &name)))
+            let name = f.file_name()?.to_string_lossy().into_owned();
+            Some(say(17, &(shared.offer(f, ip, false)? + &name)))
         })
         .collect()
 }
@@ -742,5 +918,82 @@ mod tests {
         let (a, b) = (new_token().unwrap(), new_token().unwrap());
         assert_eq!(a.len(), TOKEN_CHARS);
         assert!(same(&a, &a) && !same(&a, &b) && !same(&a, &a[1..]));
+    }
+
+    /// Sends one request to `serve_http` over a real connection and returns the answer.
+    fn request(shared: &Shared, text: &str) -> String {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut c = TcpStream::connect(l.local_addr().unwrap()).unwrap();
+        c.write_all(text.as_bytes()).unwrap();
+        let (mut s, from) = l.accept().unwrap();
+        serve_http(&mut s, from.ip(), shared);
+        drop(s);
+        let mut out = Vec::new();
+        let _ = c.read_to_end(&mut out);
+        String::from_utf8_lossy(&out).into_owned()
+    }
+
+    #[test]
+    fn folder_for_paired_devices_only() {
+        let dir = std::env::temp_dir().join(format!("bluesync-access-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("sub")).unwrap();
+        std::fs::write(dir.join("a.mp3"), "0123456789").unwrap();
+        std::fs::write(dir.join("a.html"), "<script>").unwrap();
+        let token = new_token().unwrap();
+        let shared = Shared {
+            stop: AtomicBool::new(false),
+            bar_up: AtomicBool::new(false),
+            connections: AtomicUsize::new(0),
+            ids: AtomicU64::new(1),
+            state: Mutex::default(),
+            devices: Mutex::new(vec![Device {
+                token: token.clone(),
+                ip: "127.0.0.1".into(),
+                name: "Phone".into(),
+            }]),
+            denied: Mutex::default(),
+            cast: Arc::default(),
+            offers: Mutex::default(),
+            folder: Mutex::new(Some(dir.clone())),
+        };
+        let get = |url: &str, more: &str| {
+            request(
+                &shared,
+                &format!("GET {url} HTTP/1.1\r\nX-Token: {token}\r\n{more}\r\n"),
+            )
+        };
+        let body = |r: &str| r.split_once("\r\n\r\n").unwrap().1.to_string();
+
+        let stranger = request(&shared, "GET /folder?path= HTTP/1.1\r\n\r\n");
+        assert!(stranger.starts_with("HTTP/1.1 403") && !stranger.contains("a.mp3"));
+        let all = get("/folder?path=", "");
+        assert!(all.contains("\ta.mp3\n") && all.contains("d\t"));
+        assert!(get("/folder?path=..%2F", "").starts_with("HTTP/1.1 404"));
+
+        let id = body(&get("/folder/get?path=a.mp3", ""));
+        let r = get(&format!("/file/{id}?open"), "Range: bytes=2-4\r\n");
+        assert!(r.starts_with("HTTP/1.1 206") && r.contains("bytes 2-4/10"));
+        assert!(r.contains("audio/mpeg") && body(&r) == "234");
+        let html = body(&get("/folder/get?path=a.html", ""));
+        assert!(get(&format!("/file/{html}?open"), "").contains("attachment"));
+
+        let post = |url: &str, token: &str| {
+            let r =
+                format!("POST {url} HTTP/1.1\r\nX-Token: {token}\r\nContent-Length: 3\r\n\r\nnew");
+            request(&shared, &r)
+        };
+        let r = post("/folder?path=&name=a.mp3", &token);
+        assert!(r.contains("a (2).mp3 is on the PC"), "{r}");
+        assert_eq!(std::fs::read(dir.join("a.mp3")).unwrap(), b"0123456789");
+        assert_eq!(std::fs::read(dir.join("a (2).mp3")).unwrap(), b"new");
+        post("/folder?path=sub&name=..%2Fb.txt", &token);
+        assert!(dir.join("sub").join("b.txt").exists() && !dir.join("b.txt").exists());
+        post("/folder?path=&name=c.txt", "wrong");
+        assert!(!dir.join("c.txt").exists());
+
+        shared.share_folder(None);
+        assert!(get(&format!("/file/{id}"), "").starts_with("HTTP/1.1 404"));
+        assert!(get("/folder?path=", "").starts_with("HTTP/1.1 404"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

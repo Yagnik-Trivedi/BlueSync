@@ -4,6 +4,7 @@
 use std::net::Ipv4Addr;
 use std::os::windows::io::AsRawHandle;
 use std::os::windows::process::CommandExt;
+use std::path::PathBuf;
 use std::process::{Child, Command};
 use std::sync::OnceLock;
 
@@ -28,7 +29,7 @@ use windows::Win32::Networking::WinSock::{AF_INET, SOCKADDR_IN};
 use windows::Win32::System::Com::StructuredStorage::PropVariantToStringAlloc;
 use windows::Win32::System::Com::{
     CLSCTX_ALL, COINIT_APARTMENTTHREADED, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx,
-    STGM_READ,
+    CoTaskMemFree, STGM_READ,
 };
 use windows::Win32::System::Console::SetConsoleCtrlHandler;
 use windows::Win32::System::JobObjects::{
@@ -42,7 +43,10 @@ use windows::Win32::System::Registry::{
     HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW,
 };
 use windows::Win32::System::Threading::AvSetMmThreadCharacteristicsW;
-use windows::Win32::UI::Shell::ShellExecuteW;
+use windows::Win32::UI::Shell::{
+    FOS_FORCEFILESYSTEM, FOS_PICKFOLDERS, FileOpenDialog, IFileOpenDialog, SIGDN_FILESYSPATH,
+    ShellExecuteW,
+};
 use windows::Win32::UI::WindowsAndMessaging::{MB_ICONWARNING, MessageBoxW, SW_SHOWNORMAL};
 use windows::core::{BOOL, Error, HSTRING, PCWSTR, Result, w};
 
@@ -286,6 +290,30 @@ pub fn open_url(url: &str) {
         let _ = com_init_ui();
         // SAFETY: the strings outlive the call.
         unsafe { ShellExecuteW(None, w!("open"), &url, None, None, SW_SHOWNORMAL) };
+    });
+}
+
+/// Lets the person choose a folder; `then` runs on another thread, and only if they did.
+pub fn choose_folder(then: impl FnOnce(PathBuf) + Send + 'static) {
+    std::thread::spawn(move || {
+        let _ = com_init_ui();
+        // SAFETY: standard COM calls on this thread; the text is freed after it was copied.
+        let chosen = unsafe {
+            CoCreateInstance::<_, IFileOpenDialog>(&FileOpenDialog, None, CLSCTX_ALL).and_then(
+                |d| {
+                    d.SetOptions(d.GetOptions()? | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM)?;
+                    d.SetTitle(w!("BlueSync: folder to share with your paired devices"))?;
+                    d.Show(None)?;
+                    let name = d.GetResult()?.GetDisplayName(SIGDN_FILESYSPATH)?;
+                    let text = name.to_string();
+                    CoTaskMemFree(Some(name.0 as *const _));
+                    Ok(text)
+                },
+            )
+        };
+        if let Ok(Ok(folder)) = chosen {
+            then(folder.into());
+        }
     });
 }
 

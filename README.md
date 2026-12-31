@@ -80,6 +80,7 @@ The connection is encrypted. Below the picture: next monitor, sound, and sending
 Install Tailscale on both and sign in to the same account.
 
 - **PC from a phone (Android or iPhone):** open "Share screen", tick "Let my paired phones use this PC" and scan the QR code. The first time, compare the number and press "Pair this phone" on the PC; later that phone connects without asking. One finger clicks and drags, hold for a right click, two fingers scroll or zoom. "Stop" on the PC switches the access off. The PC must be on, awake, unlocked and running BlueSync.
+- **Shared folder:** with that box ticked, press "Share a folder" and choose one. On a paired phone, tablet or PC open the address shown, or "Open the shared folder" on the control page. Devices can open, save and add files (up to 4 GB each), but not change or delete any, and they see nothing outside the folder. It also works while the PC is locked, but not while it is off or asleep.
 - **Android phone from the PC:** in the Android app enter the PC's address and press "Let the PC control this phone". Android asks every time before sharing; tapping and typing also needs "BlueSync: control from my PC" in its accessibility settings. Password fields cannot be typed into, and banking apps may show black.
 
 </details>

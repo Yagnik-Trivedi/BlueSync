@@ -3,6 +3,7 @@
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::net::IpAddr;
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -140,6 +141,20 @@ fn connect(share: &Shared, win: &ShareUi) {
             let _ = a.access.remove(&d.token);
         }
     });
+    let w = share.borrow().win.clone();
+    win.on_choose_folder(move || {
+        let w = w.clone();
+        platform::choose_folder(move |folder| {
+            let _ = w.upgrade_in_event_loop(move |app| {
+                let folder = folder.to_string_lossy().into_owned();
+                app.global::<ShareUi>().invoke_folder_chosen(folder.into());
+            });
+        });
+    });
+    let s = share.clone();
+    win.on_folder_chosen(move |folder| set_folder(&s, Some(PathBuf::from(folder.as_str()))));
+    let s = share.clone();
+    win.on_stop_folder(move || set_folder(&s, None));
     win.on_get_tailscale(|| platform::open_url(TAILSCALE_URL));
 }
 
@@ -150,6 +165,28 @@ pub fn resume(share: &Shared) {
     }
 }
 
+fn set_folder(share: &Shared, folder: Option<PathBuf>) {
+    let s = share.borrow();
+    let (Some(a), Some(w)) = (&s.access, s.win.upgrade()) else {
+        return; // switched off while the dialog was open
+    };
+    let w = w.global::<ShareUi>();
+    let note = if folder.as_ref().is_some_and(|f| f.parent().is_none()) {
+        "Choose a folder, not a whole drive.".to_string()
+    } else {
+        match a.access.set_folder(folder) {
+            Ok(()) => String::new(),
+            Err(e) => format!("Could not change it: {e}"),
+        }
+    };
+    w.set_folder_note(note.into());
+    w.set_folder(folder_text(&a.access));
+}
+
+fn folder_text(access: &Access) -> SharedString {
+    (access.folder()).map_or(SharedString::new(), |f| f.to_string_lossy().as_ref().into())
+}
+
 fn set_access(share: &Shared, on: bool) {
     let _ = store::save_access(on);
     let s = &mut *share.borrow_mut();
@@ -158,8 +195,12 @@ fn set_access(share: &Shared, on: bool) {
         w.set_access(on);
     }
     if on && s.access.is_none() {
+        let access = Access::start();
+        if let Some(w) = s.win.upgrade() {
+            w.global::<ShareUi>().set_folder(folder_text(&access));
+        }
         s.access = Some(Anywhere {
-            access: Access::start(),
+            access,
             ask: None,
             bar: None,
             phone: None,
