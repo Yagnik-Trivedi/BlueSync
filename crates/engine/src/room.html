@@ -6,8 +6,8 @@
 #asks{list-style:none;padding:0}#asks li{display:flex;flex-direction:row-reverse;justify-content:space-between;gap:.75rem;padding:.6rem 0;
 border-bottom:1px solid var(--line);font-weight:600;overflow-wrap:anywhere}#asks b{flex:none;max-width:40%;color:var(--dim);font-weight:400}
 #log{display:flex;flex-direction:column;align-items:flex-start;gap:.5rem;min-height:8rem;max-height:45vh;overflow-y:auto}
-#log p{max-width:85%;padding:.55rem .9rem;border-radius:18px 18px 18px 4px;background:#fff;overflow-wrap:anywhere}
-#log .me{align-self:flex-end;border-radius:18px 18px 4px 18px;background:var(--mint)}#log .me b{display:none}
+#log p{max-width:85%;padding:.55rem .9rem;border-radius:12px;border:1px solid var(--line);background:#fff;overflow-wrap:anywhere}
+#log .me{align-self:flex-end;background:var(--soft)}#log .me b{display:none}
 </style></head><body>
 <header>
 <div class="top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h2v6H3zM7 6h2v12H7zM11 3h2v18h-2zM15 6h2v12h-2zM19 9h2v6h-2z"/></svg><b id="title">Online room</b><button id="quit" hidden>Leave</button></div>
@@ -22,14 +22,14 @@ border-bottom:1px solid var(--line);font-weight:600;overflow-wrap:anywhere}#asks
 </div>
 <section id="scrbox" hidden>
 <canvas id="pic" role="img" aria-label="The host's screen"></canvas>
-<p class="row"><button id="big" class="gold">Full screen</button><button id="hide">Hide, use less data</button></p>
-</section>
-<section id="knobs" hidden>
-<label><span class="val" id="vv"></span>Volume<input id="vol" type="range" min="0" max="1" step="0.01" value="0.8"></label>
-<label><span class="val"><span id="dv">0</span> ms</span>Delay<input id="dl" type="range" min="-500" max="500" step="10" value="0"></label>
-<p class="dim">Move the delay if you hear an echo with a device near you.</p>
+<p class="row"><button id="big">Full screen</button><button id="hide">Hide, use less data</button></p>
 </section>
 <p class="dim">Sound stops if the screen turns off or you switch apps, so set a longer screen timeout. On mobile data, sound alone uses about 170 MB an hour; the picture uses much more.</p>
+<section id="knobs" class="stand on" hidden><div>
+<label><span class="val"><span id="dv">0</span> ms</span>Delay<input id="dl" type="range" min="-500" max="500" step="10" value="0"></label>
+<p class="dim">Move the delay if you hear an echo with a device near you.</p></div>
+<label class="vol"><b id="vv"></b>Volume<span class="bar"><input id="vol" type="range" min="0" max="1" step="0.01" value="0.8"><span class="track"><span class="fill" id="level"></span></span></span></label>
+</section>
 </header>
 <main id="right" hidden>
 <form id="want"><label>What should play next?<input id="song" maxlength="200" autocomplete="off" placeholder="A song, a film or a link"></label><button class="gold">Ask</button></form>
@@ -43,7 +43,7 @@ border-bottom:1px solid var(--line);font-weight:600;overflow-wrap:anywhere}#asks
 // Protocol: crates/engine/src/room.rs
 let ctx, gain, ws, retry, inside = false, offset = null, best = [], delayMs = 3000, adj = 0, nextT = 0, played = 0;
 let shots = [], drawing = false, owed = 0;
-const percent = () => { vv.textContent = Math.round(vol.value * 100) + '%'; };
+const percent = () => { vv.textContent = Math.round(vol.value * 100) + ' %'; level.style.transform = `translateY(${100 - vol.value * 100}%)`; };
 percent(); vol.addEventListener('input', percent);
 const TITLE = now.textContent, mine = new Set();
 code.value = location.hash.slice(1); ask.hidden = /^\d{6}$/.test(code.value);

@@ -67,6 +67,8 @@ Only one receiver page per phone, and never open the receiver page on the laptop
 | T58 | Remembered tab | PC only | Open another tab, quit from the tray icon, start again; also with Calm mode ticked | Same tab, Calm mode still ticked, nothing starts by itself |
 | T59 | Shared folder | PC and a paired phone, Tailscale | Share screen: "Share a folder". Phone: open the address with `/files`; open a photo, play a video and jump in it, save a file, add one with a name that exists | All work; the added file gets a number and the old one is unchanged; the PC's screen can be locked meanwhile |
 | T60 | Shared folder ends | As T59 | While a large file is being saved, press "Stop sharing"; share again, then press "Remove" for the phone. Open `/files` on a device that is not paired | The download breaks off each time; the device that is not paired sees no names |
+| T61 | Home and guides | PC only | Delete `last.txt` or use a new Windows user, start BlueSync. Open each guide, press "How it works" on each tab, use only Tab, Space and Return, then Start from Home | Opens on Home; each link opens the right guide; everything can be reached; Start does the same as on Earphones or Theater |
+| T62 | New look on phones | 1 iPhone, 1 Android phone, also with 200 % text | Theater page, room page, control page, files page and the Android app: move the volume bar, turn the phone | Nothing cut off, the volume bar follows the finger and the page does not scroll with it |
 
 Report for each: pass/fail, what you heard, and the status text shown in the app and on the phone.
 
@@ -97,3 +99,7 @@ Report for each: pass/fail, what you heard, and the status text shown in the app
   minimised, hidden, in Calm mode or with reduced motion. (An earlier note here said 3 % for a version that
   really took 17 %: its window was not being drawn.) The folder was tested with requests on this PC only, no
   phone and no Tailscale. Not run on devices: do T57 to T60.
+- 2026-12-31: new design "One line" with Home and guides (Windows, web pages, Android). Build, lint and all unit tests pass (30).
+  Pictures with sample data looked at: every tab at 1120 x 640 and 980 x 560, light and dark; web pages at 500 and
+  1280 px. By keyboard, Start is the 7th stop, after Settings, and the access question opens on "Don't allow".
+  Not looked at: the Android app on a screen, 200 % text, 360 px. Not run on devices: do T57 to T62.

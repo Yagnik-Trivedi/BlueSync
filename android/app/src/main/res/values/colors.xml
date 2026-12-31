@@ -8,9 +8,9 @@
     <color name="on_gold">#10211D</color>
     <color name="paper">#F3F6F4</color>
     <color name="field">#FFFFFF</color>
-    <color name="edge">#7F938C</color>
+    <color name="edge">#6B8078</color>
     <color name="ink">#10211D</color>
     <color name="dim">#51635D</color>
     <color name="line">#D5DFDA</color>
-    <color name="button">#0C4A3E</color>
+    <color name="soft">#E3EFE9</color>
 </resources>

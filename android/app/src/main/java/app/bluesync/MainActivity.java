@@ -1,6 +1,8 @@
 package app.bluesync;
 
 import android.Manifest;
+import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
@@ -55,6 +57,8 @@ public final class MainActivity extends Activity {
     private EditText code, host, name, message, pc;
     private Button go, share, source;
     private final View[] bars = new View[5];
+    private LinearLayout beat;
+    private ObjectAnimator pulse;
 
     // The online room's section:
     private View roomClosed, roomOpen;
@@ -84,12 +88,8 @@ public final class MainActivity extends Activity {
         LinearLayout list = column(), top = column(), sheet = column();
         list.addView(top);
         list.addView(sheet, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
-        top.setPadding(dp(20), dp(16), dp(20), dp(24));
-        float r = dp(28);
-        GradientDrawable paper = new GradientDrawable();
-        paper.setColor(getColor(R.color.paper));
-        paper.setCornerRadii(new float[] {r, r, r, r, 0, 0, 0, 0});
-        sheet.setBackground(paper);
+        top.setPadding(dp(20), dp(16), dp(20), 0);
+        sheet.setBackgroundColor(getColor(R.color.paper));
         sheet.setPadding(dp(20), dp(12), dp(20), dp(20));
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -115,19 +115,7 @@ public final class MainActivity extends Activity {
         brand.setGravity(Gravity.CENTER_VERTICAL);
         brand.setTextColor(0xFFFFFFFF);
 
-        LinearLayout beat = new LinearLayout(this);
-        beat.setGravity(Gravity.CENTER);
-        beat.setMinimumHeight(dp(130));
-        int[] tall = {42, 78, 114, 78, 42};
-        for (int k = 0; k < bars.length; k++) {
-            bars[k] = new View(this);
-            LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(dp(32), dp(tall[k]));
-            at.setMargins(dp(7), 0, dp(7), 0);
-            beat.addView(bars[k], at);
-        }
-        top.addView(beat);
-
-        title = heading(top, "", 32, 0xFFFFFFFF);
+        title = heading(top, "", 27, 0xFFFFFFFF);
         status = text(top, "", 16, R.color.mint);
         LinearLayout fields = column();
         top.addView(fields);
@@ -153,7 +141,25 @@ public final class MainActivity extends Activity {
         });
         go = button(top, "Start", true, v -> startOrStop());
         go.setTextSize(20);
-        go.setMinHeight(dp(58));
+        go.setMinHeight(dp(64));
+
+        // The logo's bars stand on the line where the sheet begins.
+        beat = new LinearLayout(this);
+        beat.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM);
+        beat.setMinimumHeight(dp(112));
+        int[] tall = {38, 68, 96, 68, 38};
+        for (int k = 0; k < bars.length; k++) {
+            bars[k] = new View(this);
+            LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(dp(36), dp(tall[k]));
+            at.setMargins(dp(7), 0, dp(7), 0);
+            beat.addView(bars[k], at);
+        }
+        top.addView(beat);
+        // Not a level meter: up 4 dp and back in 2.4 s. Follows Android's animation setting.
+        pulse = ObjectAnimator.ofFloat(beat, View.TRANSLATION_Y, 0, -dp(4));
+        pulse.setDuration(1200);
+        pulse.setRepeatMode(ValueAnimator.REVERSE);
+        pulse.setRepeatCount(ValueAnimator.INFINITE);
 
         screen = row(sheet, "The laptop's screen", "Watch it full screen", v -> {
             Player p = PlayerService.player;
@@ -218,12 +224,21 @@ public final class MainActivity extends Activity {
         super.onStop();
         visible = false;
         handler.removeCallbacksAndMessages(null);
+        stopPulse();
+    }
+
+    private void stopPulse() {
+        pulse.cancel();
+        beat.setTranslationY(0);
     }
 
     private void refresh() {
         Player p = PlayerService.player;
         title.setText(p == null ? "Play along with a laptop" : "In time with the laptop");
-        for (View b : bars) b.setBackground(pill(getColor(p == null ? R.color.glass : R.color.leaf)));
+        for (View b : bars) b.setBackground(standing(getColor(p == null ? R.color.glass : R.color.leaf)));
+        boolean moves = p != null && ValueAnimator.areAnimatorsEnabled();
+        if (moves && !pulse.isStarted()) pulse.start();
+        if (!moves) stopPulse();
         go.setText(p == null ? "Start" : "Stop");
         setup.setVisibility(p == null ? View.VISIBLE : View.GONE);
         screen.setVisibility(p != null && p.screenUrl() != null ? View.VISIBLE : View.GONE);
@@ -505,10 +520,18 @@ public final class MainActivity extends Activity {
         return l;
     }
 
-    private GradientDrawable pill(int color) {
+    private GradientDrawable block(int color) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(color);
-        d.setCornerRadius(dp(30));
+        d.setCornerRadius(dp(12));
+        return d;
+    }
+
+    /** Round above, flat below. */
+    private GradientDrawable standing(int color) {
+        GradientDrawable d = block(color);
+        float r = dp(12);
+        d.setCornerRadii(new float[] {r, r, r, r, 0, 0, 0, 0});
         return d;
     }
 
@@ -536,14 +559,12 @@ public final class MainActivity extends Activity {
         e.setHint(hint);
         e.setInputType(type);
         e.setSingleLine(true);
-        e.setMinHeight(dp(50));
+        e.setMinHeight(dp(52));
         e.setFilters(new InputFilter[] {new InputFilter.LengthFilter(max)});
         e.setTextColor(getColor(R.color.ink));
         e.setHintTextColor(getColor(R.color.dim));
-        GradientDrawable d = new GradientDrawable();
-        d.setColor(getColor(R.color.field));
-        d.setCornerRadius(dp(14));
-        d.setStroke(dp(1), getColor(R.color.edge));
+        GradientDrawable d = block(getColor(R.color.field));
+        d.setStroke(dp(3) / 2, getColor(R.color.edge));
         e.setBackground(d);
         e.setPadding(dp(14), dp(8), dp(14), dp(8));
         LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -559,11 +580,13 @@ public final class MainActivity extends Activity {
         b.setAllCaps(false);
         b.setTextSize(16);
         b.setTypeface(Typeface.DEFAULT_BOLD);
-        b.setTextColor(main ? getColor(R.color.on_gold) : 0xFFFFFFFF);
-        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x40808080), pill(getColor(main ? R.color.gold : R.color.button)), null));
+        b.setTextColor(getColor(main ? R.color.on_gold : R.color.ink));
+        GradientDrawable d = block(getColor(main ? R.color.gold : R.color.paper));
+        if (!main) d.setStroke(dp(3) / 2, getColor(R.color.edge));
+        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x40808080), d, null));
         b.setStateListAnimator(null);
-        b.setMinHeight(dp(48));
-        b.setMinimumHeight(dp(48));
+        b.setMinHeight(dp(52));
+        b.setMinimumHeight(dp(52));
         b.setPadding(dp(20), 0, dp(20), 0);
         b.setOnClickListener(l);
         boolean beside = to.getOrientation() == LinearLayout.HORIZONTAL;
@@ -634,10 +657,8 @@ public final class MainActivity extends Activity {
 
     private void bubble(LinearLayout to, String who, String s) {
         boolean own = who.equals("Host");
-        TextView t = text(to, own ? s : who + ": " + s, 16, own ? R.color.on_gold : R.color.ink);
-        GradientDrawable d = pill(getColor(own ? R.color.mint : R.color.field));
-        d.setCornerRadius(dp(18));
-        t.setBackground(d);
+        TextView t = text(to, own ? s : who + ": " + s, 16, R.color.ink);
+        t.setBackground(block(getColor(own ? R.color.soft : R.color.field)));
         t.setPadding(dp(14), dp(8), dp(14), dp(8));
         LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         at.setMargins(own ? dp(48) : 0, dp(4), own ? 0 : dp(48), dp(4));

@@ -13,6 +13,8 @@ const NET_DELAY_MS: f64 = 250.0; // phones are heard this long after capture
 const TOAST_LINES: usize = 4;
 const CHAT_LINES: usize = 50;
 const TOAST_TICKS: u32 = 20; // of the 500 ms timer: 10 s
+const HOME_PAGE: i32 = 3; // `page` in app.slint
+const PROJECT_URL: &str = "https://github.com/Yagnik-Trivedi/BlueSync";
 const VB_CABLE_URL: &str = "https://vb-audio.com/Cable/";
 
 mod room;
@@ -57,8 +59,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let app = App::new()?;
     let devs = Rc::new(VecModel::<Dev>::default());
     app.set_devices(ModelRc::from(devs.clone()));
-    let (theater, source_id, page) = store::load_last().unwrap_or_default();
-    let page = if (0..=2).contains(&page) { page } else { 0 };
+    let (theater, source_id, page) =
+        store::load_last().unwrap_or((false, String::new(), HOME_PAGE));
+    let page = if (0..=HOME_PAGE).contains(&page) {
+        page
+    } else {
+        HOME_PAGE
+    };
     app.set_theater(theater);
     app.set_page(page);
     app.set_calm(store::load_calm());
@@ -145,6 +152,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let share = share::Share::new(&app);
     share::resume(&share);
     let rooms = room::new(&app);
+    app.on_open_link(|path| platform::open_url(&format!("{PROJECT_URL}{path}")));
     app.on_get_cable(|| platform::open_url(VB_CABLE_URL));
     {
         let w = app.as_weak();
@@ -370,7 +378,27 @@ fn add_chat(app: &App, notes: &[(String, String)]) {
         text: text.into(),
     }));
     let from = lines.len().saturating_sub(CHAT_LINES);
-    app.set_chat(ModelRc::new(VecModel::from(lines.split_off(from))));
+    let lines = lines.split_off(from);
+    app.set_chat(updated(app.get_chat(), lines));
+}
+
+/// The same list with new content. Rows that stay are not made again, so that only new
+/// ones move in.
+fn updated<T: Clone + PartialEq + 'static>(old: ModelRc<T>, new: Vec<T>) -> ModelRc<T> {
+    let Some(rows) = old.as_any().downcast_ref::<VecModel<T>>() else {
+        return ModelRc::new(VecModel::from(new));
+    };
+    while rows.row_count() > new.len() {
+        rows.remove(rows.row_count() - 1);
+    }
+    for (i, v) in new.into_iter().enumerate() {
+        match rows.row_data(i) {
+            None => rows.push(v),
+            Some(o) if o != v => rows.set_row_data(i, v),
+            Some(_) => {}
+        }
+    }
+    old
 }
 
 fn update(devs: &VecModel<Dev>, i: i32, f: impl FnOnce(&mut Dev)) {
@@ -679,7 +707,7 @@ fn tick(
     };
     let names: Vec<SharedString> = names.iter().map(SharedString::from).collect();
     if !app.get_phones().iter().eq(names.iter().cloned()) {
-        app.set_phones(ModelRc::new(VecModel::from(names)));
+        app.set_phones(updated(app.get_phones(), names));
     }
     if let Some(d) = sess.network_delay_ms() {
         rx += &format!("\nAudio delay: {d} ms");
@@ -784,7 +812,18 @@ fn qr_image(text: &str) -> Image {
 
 #[cfg(test)]
 mod tests {
-    use super::aligned_delays;
+    use super::{aligned_delays, updated};
+    use slint::{Model, ModelRc, VecModel};
+
+    #[test]
+    fn list_keeps_its_rows() {
+        let list = updated(ModelRc::default(), vec![1, 2, 3]);
+        for new in [vec![1, 3], vec![1, 3, 4, 5], vec![]] {
+            let same = updated(list.clone(), new.clone());
+            assert!(same.iter().eq(new) && same == list);
+        }
+        assert!(list.as_any().is::<VecModel<i32>>());
+    }
 
     #[test]
     fn early_devices_get_delayed() {

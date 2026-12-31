@@ -7,9 +7,9 @@ use std::sync::mpsc;
 
 use engine::room::{self, Room, View};
 use engine::{clip, platform};
-use slint::{ComponentHandle, ModelRc, SharedString, VecModel, Weak};
+use slint::{ComponentHandle, SharedString, Weak};
 
-use crate::{App, ChatLine, RoomUi, ShareBar, qr_image, share};
+use crate::{App, ChatLine, RoomUi, ShareBar, qr_image, share, updated};
 
 const CLOUDFLARED_URL: &str = "https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/";
 
@@ -231,10 +231,10 @@ impl Rooms {
             text: text.into(),
         };
         let requests: Vec<_> = (v.requests.iter()).map(|r| line(&r.who, &r.text)).collect();
-        w.set_requests(ModelRc::new(VecModel::from(requests)));
+        w.set_requests(updated(w.get_requests(), requests));
         let guests: Vec<SharedString> = v.guests.iter().map(|g| g.1.as_str().into()).collect();
-        w.set_guests(ModelRc::new(VecModel::from(guests)));
+        w.set_guests(updated(w.get_guests(), guests));
         let chat: Vec<_> = v.chat.iter().map(|(who, t)| line(who, t)).collect();
-        w.set_chat(ModelRc::new(VecModel::from(chat)));
+        w.set_chat(updated(w.get_chat(), chat));
     }
 }

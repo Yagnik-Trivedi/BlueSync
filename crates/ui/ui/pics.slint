@@ -1,0 +1,380 @@
+// The guide pictures of the design, made by a script from its SVG drawings.
+// Loop.t runs from 0 to 1 in 4 s; below 0 every picture shows its last frame.
+export global Loop {
+    in-out property <float> t: -1;
+
+    pure function part(from: float, to: float) -> float {
+        return clamp((t - from) / (to - from), 0, 1);
+    }
+    // Quick, then soft.
+    pure function ease(x: float) -> float {
+        return 1 - (1 - x) * (1 - x) * (1 - x);
+    }
+    public pure function in-o(from: float, to: float) -> float {
+        return t < 0 ? 1 : t > 0.94 ? 1 - part(0.94, 1) : ease(part(from, to));
+    }
+    public pure function in-y(from: float, to: float) -> float {
+        return t < 0 ? 0 : 8 * (1 - ease(part(from, to)));
+    }
+    pure function bump(top: float) -> float {
+        return max(0, 1 - abs(t - top) / 0.08);
+    }
+    public pure function hop(first: float) -> float {
+        return t < 0 ? 0 : -7 * ease(max(bump(first), max(bump(first + 0.16), first > 0.5 ? 0 : bump(first + 0.32))));
+    }
+    public pure function together() -> float {
+        return t < 0 ? 0 : 34 - 12 * ease(part(0.1, 0.3)) - 22 * ease(part(0.38, 0.6));
+    }
+    public pure function send-x() -> float {
+        return t < 0 ? 0 : -84 * (1 - ease(part(0.22, 0.52)));
+    }
+    public pure function send-o() -> float {
+        return t < 0 ? 1 : t > 0.94 ? 1 - part(0.94, 1) : part(0.14, 0.22);
+    }
+    public pure function up() -> float {
+        return t < 0 ? 0 : 26 * (1 - ease(part(0.3, 0.48)));
+    }
+    public pure function tap-o() -> float {
+        return t < 0 ? 0 : 0.9 * part(0.14, 0.24) * (1 - part(0.3, 0.42));
+    }
+    public pure function tap-size() -> float {
+        return 1.8 - 0.8 * part(0.14, 0.24) - 0.2 * part(0.24, 0.3) + 0.7 * part(0.3, 0.42);
+    }
+}
+
+export component Pic inherits Rectangle {
+    in property <string> scene;
+    // The four large ones stand on the line.
+    property <bool> large: scene == "ear" || scene == "theater" || scene == "room" || scene == "share";
+    height: self.width * (large ? 112 / 240 : 0.5);
+    border-radius: large ? 0px : self.width * 12 / 220;
+    clip: true;
+    if scene == "ear": Rectangle {
+        property <length> s: root.width / 240;
+        accessible-role: image;
+        accessible-label: "A silent laptop and five earphones playing together";
+        Rectangle { x: 2.5 * s; y: 58.5 * s; width: 65 * s; height: 45 * s; border-radius: 7.5 * s; border-width: 3 * s; border-color: #7fb3a4; background: transparent; }
+        Path { width: 240 * s; height: 112 * s; viewbox-width: 240; viewbox-height: 112; fill: transparent; stroke: #7fb3a4; stroke-width: 3 * s; stroke-line-cap: round; commands: "M2 110.5h66M24 81h22"; }
+        Path { width: 240 * s; height: 112 * s; viewbox-width: 240; viewbox-height: 112; fill: transparent; stroke: #bfe8d6; stroke-width: 3 * s; commands: "M84 44a11 11 0 0 1 22 0M116 26a11 11 0 0 1 22 0M148 12a11 11 0 0 1 22 0M180 26a11 11 0 0 1 22 0M212 44a11 11 0 0 1 22 0"; }
+        Rectangle { x: 86 * s; y: 56 * s; width: 18 * s; height: 60 * s; border-radius: 7 * s; background: #3ecfa8; }
+        Rectangle { x: 118 * s; y: 38 * s; width: 18 * s; height: 80 * s; border-radius: 7 * s; background: #3ecfa8; }
+        Rectangle { x: 150 * s; y: 24 * s; width: 18 * s; height: 96 * s; border-radius: 7 * s; background: #3ecfa8; }
+        Rectangle { x: 182 * s; y: 38 * s; width: 18 * s; height: 80 * s; border-radius: 7 * s; background: #3ecfa8; }
+        Rectangle { x: 214 * s; y: 56 * s; width: 18 * s; height: 60 * s; border-radius: 7 * s; background: #3ecfa8; }
+        Rectangle { x: 81 * s; y: 42 * s; width: 6 * s; height: 11 * s; border-radius: 3 * s; background: #bfe8d6; }
+        Rectangle { x: 103 * s; y: 42 * s; width: 6 * s; height: 11 * s; border-radius: 3 * s; background: #bfe8d6; }
+        Rectangle { x: 113 * s; y: 24 * s; width: 6 * s; height: 11 * s; border-radius: 3 * s; background: #bfe8d6; }
+        Rectangle { x: 135 * s; y: 24 * s; width: 6 * s; height: 11 * s; border-radius: 3 * s; background: #bfe8d6; }
+        Rectangle { x: 145 * s; y: 10 * s; width: 6 * s; height: 11 * s; border-radius: 3 * s; background: #bfe8d6; }
+        Rectangle { x: 167 * s; y: 10 * s; width: 6 * s; height: 11 * s; border-radius: 3 * s; background: #bfe8d6; }
+        Rectangle { x: 177 * s; y: 24 * s; width: 6 * s; height: 11 * s; border-radius: 3 * s; background: #bfe8d6; }
+        Rectangle { x: 199 * s; y: 24 * s; width: 6 * s; height: 11 * s; border-radius: 3 * s; background: #bfe8d6; }
+        Rectangle { x: 209 * s; y: 42 * s; width: 6 * s; height: 11 * s; border-radius: 3 * s; background: #bfe8d6; }
+        Rectangle { x: 231 * s; y: 42 * s; width: 6 * s; height: 11 * s; border-radius: 3 * s; background: #bfe8d6; }
+    }
+    if scene == "theater": Rectangle {
+        property <length> s: root.width / 240;
+        accessible-role: image;
+        accessible-label: "A laptop in the middle with phones around it, all playing";
+        Rectangle { x: 70.5 * s; y: 34.5 * s; width: 99 * s; height: 69 * s; border-radius: 9.5 * s; border-width: 3 * s; border-color: #7fb3a4; background: transparent; }
+        Path { width: 240 * s; height: 112 * s; viewbox-width: 240; viewbox-height: 112; fill: transparent; stroke: #7fb3a4; stroke-width: 3 * s; stroke-line-cap: round; commands: "M64 110.5h112"; }
+        Path { width: 240 * s; height: 112 * s; viewbox-width: 240; viewbox-height: 112; fill: #ffffff; commands: "M103 52h13v13h-13zM124 52h13v13h-13zM103 73h13v13h-13zM124 73h6v6h-6zM131 80h6v6h-6z"; }
+        Rectangle { x: 2.5 * s; y: 60.5 * s; width: 29 * s; height: 63 * s; border-radius: 7.5 * s; border-width: 3 * s; border-color: #bfe8d6; background: #0c4a3e; }
+        Rectangle { x: 36.5 * s; y: 48.5 * s; width: 29 * s; height: 73 * s; border-radius: 7.5 * s; border-width: 3 * s; border-color: #bfe8d6; background: #0c4a3e; }
+        Rectangle { x: 174.5 * s; y: 48.5 * s; width: 29 * s; height: 73 * s; border-radius: 7.5 * s; border-width: 3 * s; border-color: #bfe8d6; background: #0c4a3e; }
+        Rectangle { x: 208.5 * s; y: 60.5 * s; width: 29 * s; height: 63 * s; border-radius: 7.5 * s; border-width: 3 * s; border-color: #bfe8d6; background: #0c4a3e; }
+        Rectangle { x: 12 * s; y: 78 * s; width: 10 * s; height: 40 * s; border-radius: 4 * s; background: #3ecfa8; }
+        Rectangle { x: 46 * s; y: 68 * s; width: 10 * s; height: 50 * s; border-radius: 4 * s; background: #3ecfa8; }
+        Rectangle { x: 184 * s; y: 68 * s; width: 10 * s; height: 50 * s; border-radius: 4 * s; background: #3ecfa8; }
+        Rectangle { x: 218 * s; y: 78 * s; width: 10 * s; height: 40 * s; border-radius: 4 * s; background: #3ecfa8; }
+    }
+    if scene == "room": Rectangle {
+        property <length> s: root.width / 240;
+        accessible-role: image;
+        accessible-label: "Friends in two different homes, listening and chatting";
+        Path { width: 240 * s; height: 112 * s; viewbox-width: 240; viewbox-height: 112; fill: transparent; stroke: #7fb3a4; stroke-width: 3 * s; stroke-line-cap: round; commands: "M58 58C84 14 156 14 182 58"; }
+        Path { width: 240 * s; height: 112 * s; viewbox-width: 240; viewbox-height: 112; fill: transparent; stroke: #7fb3a4; stroke-width: 3 * s; stroke-line-cap: round; commands: "M4 111V66l34-24 34 24v45M168 111V66l34-24 34 24v45"; }
+        Rectangle { x: 17 * s; y: 80 * s; width: 12 * s; height: 40 * s; border-radius: 5 * s; background: #3ecfa8; }
+        Rectangle { x: 32 * s; y: 68 * s; width: 12 * s; height: 52 * s; border-radius: 5 * s; background: #3ecfa8; }
+        Rectangle { x: 47 * s; y: 80 * s; width: 12 * s; height: 40 * s; border-radius: 5 * s; background: #3ecfa8; }
+        Rectangle { x: 188 * s; y: 80 * s; width: 12 * s; height: 40 * s; border-radius: 5 * s; background: #3ecfa8; }
+        Rectangle { x: 204 * s; y: 68 * s; width: 12 * s; height: 52 * s; border-radius: 5 * s; background: #3ecfa8; }
+        Path { width: 240 * s; height: 112 * s; viewbox-width: 240; viewbox-height: 112; fill: #bfe8d6; commands: "M96 58h48a7 7 0 0 1 7 7v16a7 7 0 0 1-7 7h-30l-11 10v-10h-7a7 7 0 0 1-7-7V65a7 7 0 0 1 7-7z"; }
+        Path { width: 240 * s; height: 112 * s; viewbox-width: 240; viewbox-height: 112; fill: #000000; stroke: #0c4a3e; stroke-width: 3 * s; stroke-line-cap: round; commands: "M102 68h36M102 77h22"; }
+    }
+    if scene == "share": Rectangle {
+        property <length> s: root.width / 240;
+        accessible-role: image;
+        accessible-label: "One screen asks, the owner of the other screen decides";
+        Rectangle { x: 102.5 * s; y: 12.5 * s; width: 131 * s; height: 89 * s; border-radius: 9.5 * s; border-width: 3 * s; border-color: #7fb3a4; background: transparent; }
+        Path { width: 240 * s; height: 112 * s; viewbox-width: 240; viewbox-height: 112; fill: transparent; stroke: #7fb3a4; stroke-width: 3 * s; stroke-line-cap: round; commands: "M96 110.5h144"; }
+        Rectangle { x: 4.5 * s; y: 56.5 * s; width: 71 * s; height: 47 * s; border-radius: 7.5 * s; border-width: 3 * s; border-color: #7fb3a4; background: transparent; }
+        Path { width: 240 * s; height: 112 * s; viewbox-width: 240; viewbox-height: 112; fill: transparent; stroke: #7fb3a4; stroke-width: 3 * s; stroke-line-cap: round; commands: "M2 110.5h76"; }
+        Rectangle { x: 122 * s; y: 28 * s; width: 92 * s; height: 58 * s; border-radius: 6 * s; background: #bfe8d6; }
+        Rectangle { x: 131 * s; y: 37 * s; width: 46 * s; height: 5 * s; border-radius: 2.5 * s; background: #0c4a3e; }
+        Rectangle { x: 129.75 * s; y: 48.75 * s; width: 76.5 * s; height: 9.5 * s; border-radius: 4.75 * s; border-width: 2.5 * s; border-color: #0c4a3e; background: transparent; }
+        Rectangle { x: 129.75 * s; y: 59.75 * s; width: 76.5 * s; height: 9.5 * s; border-radius: 4.75 * s; border-width: 2.5 * s; border-color: #0c4a3e; background: transparent; }
+        Rectangle { x: 129.75 * s; y: 70.75 * s; width: 76.5 * s; height: 9.5 * s; border-radius: 4.75 * s; border-width: 2.5 * s; border-color: #0c4a3e; background: transparent; }
+        Path { width: 240 * s; height: 112 * s; viewbox-width: 240; viewbox-height: 112; fill: #3ecfa8; stroke: #3ecfa8; stroke-width: 2 * s; commands: "M32 68l20 9-9 3-3 9z"; }
+    }
+    if scene == "ear1": Rectangle {
+        property <length> s: root.width / 220;
+        accessible-role: image;
+        accessible-label: "Three devices connect in Windows";
+        Rectangle { x: 0 * s; y: 0 * s; width: 220 * s; height: 110 * s; border-radius: 12 * s; background: #0c4a3e; }
+        Rectangle { x: 42 * s; y: 12 * s; width: 136 * s; height: 98 * s; border-radius: 8 * s; background: #bfe8d6; }
+        Rectangle { x: 42 * s; y: 98 * s; width: 136 * s; height: 12 * s; background: #bfe8d6; }
+        Rectangle { x: 54 * s; y: 22 * s; width: 44 * s; height: 6 * s; border-radius: 3 * s; background: #0c4a3e; }
+        Rectangle { x: 54 * s; y: 43 * s; width: 62 * s; height: 6 * s; border-radius: 3 * s; background: #0c4a3e; }
+        Rectangle { x: 54 * s; y: 64 * s; width: 50 * s; height: 6 * s; border-radius: 3 * s; background: #0c4a3e; }
+        Rectangle { x: 54 * s; y: 85 * s; width: 58 * s; height: 6 * s; border-radius: 3 * s; background: #0c4a3e; }
+        Rectangle { x: 141 * s; y: 38 * s; width: 26 * s; height: 16 * s; border-radius: 8 * s; border-width: 2 * s; border-color: #0c4a3e; background: transparent; }
+        Rectangle { x: 141 * s; y: 59 * s; width: 26 * s; height: 16 * s; border-radius: 8 * s; border-width: 2 * s; border-color: #0c4a3e; background: transparent; }
+        Rectangle { x: 141 * s; y: 80 * s; width: 26 * s; height: 16 * s; border-radius: 8 * s; border-width: 2 * s; border-color: #0c4a3e; background: transparent; }
+        Rectangle { x: 0; y: s * Loop.in-y(0.08, 0.16); width: parent.width; height: parent.height; opacity: Loop.in-o(0.08, 0.16);
+            Rectangle { x: 154 * s; y: 42 * s; width: 8 * s; height: 8 * s; border-radius: 4 * s; background: #0c4a3e; }
+        }
+        Rectangle { x: 0; y: s * Loop.in-y(0.24, 0.32); width: parent.width; height: parent.height; opacity: Loop.in-o(0.24, 0.32);
+            Rectangle { x: 154 * s; y: 63 * s; width: 8 * s; height: 8 * s; border-radius: 4 * s; background: #0c4a3e; }
+        }
+        Rectangle { x: 0; y: s * Loop.in-y(0.4, 0.48); width: parent.width; height: parent.height; opacity: Loop.in-o(0.4, 0.48);
+            Rectangle { x: 154 * s; y: 84 * s; width: 8 * s; height: 8 * s; border-radius: 4 * s; background: #0c4a3e; }
+        }
+    }
+    if scene == "ear2": Rectangle {
+        property <length> s: root.width / 220;
+        accessible-role: image;
+        accessible-label: "Pressing Use it below a device turns its bar on";
+        Rectangle { x: 0 * s; y: 0 * s; width: 220 * s; height: 110 * s; border-radius: 12 * s; background: #0c4a3e; }
+        Path { width: 220 * s; height: 110 * s; viewbox-width: 220; viewbox-height: 110; fill: #f3f6f4; commands: "M0 68h220v30a12 12 0 0 1-12 12H12a12 12 0 0 1-12-12z"; }
+        Path { width: 220 * s; height: 110 * s; viewbox-width: 220; viewbox-height: 110; fill: transparent; stroke: #7fb3a4; stroke-width: 2 * s; commands: "M44 68V28a8 8 0 0 1 8-8h8a8 8 0 0 1 8 8v40M152 68V28a8 8 0 0 1 8-8h8a8 8 0 0 1 8 8v40"; }
+        Rectangle { x: 0; y: s * Loop.in-y(0.4, 0.48); width: parent.width; height: parent.height; opacity: Loop.in-o(0.4, 0.48);
+            Path { width: 220 * s; height: 110 * s; viewbox-width: 220; viewbox-height: 110; fill: #bfe8d6; commands: "M98 68V28a8 8 0 0 1 8-8h8a8 8 0 0 1 8 8v40z"; }
+        }
+        Path { width: 220 * s; height: 110 * s; viewbox-width: 220; viewbox-height: 110; fill: transparent; stroke: #7fb3a4; stroke-width: 2 * s; commands: "M98 68V28a8 8 0 0 1 8-8h8a8 8 0 0 1 8 8v40"; }
+        Rectangle { x: 31 * s; y: 77 * s; width: 50 * s; height: 22 * s; border-radius: 7 * s; border-width: 2 * s; border-color: #6b8078; background: transparent; }
+        Rectangle { x: 85 * s; y: 77 * s; width: 50 * s; height: 22 * s; border-radius: 7 * s; border-width: 2 * s; border-color: #6b8078; background: transparent; }
+        Rectangle { x: 139 * s; y: 77 * s; width: 50 * s; height: 22 * s; border-radius: 7 * s; border-width: 2 * s; border-color: #6b8078; background: transparent; }
+        Text { x: 50 * s; width: 120 * s; y: 87.68 * s - self.height / 2; horizontal-alignment: center; text: "Use it"; font-size: 12 * s; font-weight: 600; color: #10211d; accessible-role: none; }
+        Rectangle { property <length> r: 15 * s * Loop.tap-size(); x: 110 * s - r; y: 88 * s - r; width: 2 * r; height: 2 * r; border-radius: r; opacity: Loop.tap-o(); border-width: 4 * s; border-color: #0c4a3e; }
+    }
+    if scene == "start": Rectangle {
+        property <length> s: root.width / 220;
+        accessible-role: image;
+        accessible-label: "Pressing Start makes three bars move together";
+        Rectangle { x: 0 * s; y: 0 * s; width: 220 * s; height: 110 * s; border-radius: 12 * s; background: #0c4a3e; }
+        Path { width: 220 * s; height: 110 * s; viewbox-width: 220; viewbox-height: 110; fill: #f3f6f4; commands: "M0 68h220v30a12 12 0 0 1-12 12H12a12 12 0 0 1-12-12z"; }
+        Rectangle { x: 0; y: s * Loop.hop(0.4); width: parent.width; height: parent.height;
+            Path { width: 220 * s; height: 110 * s; viewbox-width: 220; viewbox-height: 110; fill: #3ecfa8; commands: "M66 68V40a8 8 0 0 1 8-8h8a8 8 0 0 1 8 8v28zM98 68V28a8 8 0 0 1 8-8h8a8 8 0 0 1 8 8v40zM130 68V46a8 8 0 0 1 8-8h8a8 8 0 0 1 8 8v22z"; }
+        }
+        Rectangle { x: 80 * s; y: 76 * s; width: 60 * s; height: 24 * s; border-radius: 7 * s; background: #ffc23d; }
+        Text { x: 50 * s; width: 120 * s; y: 88.32 * s - self.height / 2; horizontal-alignment: center; text: "Start"; font-size: 13 * s; font-weight: 700; color: #10211d; accessible-role: none; }
+        Rectangle { property <length> r: 17 * s * Loop.tap-size(); x: 110 * s - r; y: 88 * s - r; width: 2 * r; height: 2 * r; border-radius: r; opacity: Loop.tap-o(); border-width: 4 * s; border-color: #0c4a3e; }
+    }
+    if scene == "ear4": Rectangle {
+        property <length> s: root.width / 220;
+        accessible-role: image;
+        accessible-label: "Two clicks move together and become one";
+        Rectangle { x: 0 * s; y: 0 * s; width: 220 * s; height: 110 * s; border-radius: 12 * s; background: #0c4a3e; }
+        Path { width: 220 * s; height: 110 * s; viewbox-width: 220; viewbox-height: 110; fill: #000000; stroke: #7fb3a4; stroke-width: 2 * s; commands: "M20 80h180"; }
+        Rectangle { x: s * -1 * Loop.together(); y: 0; width: parent.width; height: parent.height;
+            Rectangle { x: 102 * s; y: 24 * s; width: 16 * s; height: 56 * s; border-radius: 6 * s; background: #bfe8d6; }
+        }
+        Rectangle { x: s * Loop.together(); y: 0; width: parent.width; height: parent.height;
+            Rectangle { x: 102 * s; y: 24 * s; width: 16 * s; height: 56 * s; border-radius: 6 * s; background: #3ecfa8; }
+        }
+        Rectangle { x: 59 * s; y: 85 * s; width: 28 * s; height: 20 * s; border-radius: 6 * s; border-width: 2 * s; border-color: #ffffff; background: transparent; }
+        Path { width: 220 * s; height: 110 * s; viewbox-width: 220; viewbox-height: 110; fill: transparent; stroke: #ffffff; stroke-width: 3 * s; stroke-line-cap: round; commands: "M69 95h8"; }
+        Rectangle { x: 133 * s; y: 85 * s; width: 28 * s; height: 20 * s; border-radius: 6 * s; border-width: 2 * s; border-color: #ffffff; background: transparent; }
+        Path { width: 220 * s; height: 110 * s; viewbox-width: 220; viewbox-height: 110; fill: transparent; stroke: #ffffff; stroke-width: 3 * s; stroke-line-cap: round; commands: "M143 95h8M147 91v8"; }
+    }
+    if scene == "th1": Rectangle {
+        property <length> s: root.width / 220;
+        accessible-role: image;
+        accessible-label: "A laptop and a phone on the same Wi-Fi";
+        Rectangle { x: 0 * s; y: 0 * s; width: 220 * s; height: 110 * s; border-radius: 12 * s; background: #0c4a3e; }
+        Rectangle { x: 0; y: s * Loop.in-y(0.08, 0.16); width: parent.width; height: parent.height; opacity: Loop.in-o(0.08, 0.16);
+            Path { width: 220 * s; height: 110 * s; viewbox-width: 220; viewbox-height: 110; fill: transparent; stroke: #bfe8d6; stroke-width: 4 * s; stroke-line-cap: round; commands: "M101 40a13 13 0 0 1 18 0"; }
+        }
+        Rectangle { x: 0; y: s * Loop.in-y(0.24, 0.32); width: parent.width; height: parent.height; opacity: Loop.in-o(0.24, 0.32);
+            Path { width: 220 * s; height: 110 * s; viewbox-width: 220; viewbox-height: 110; fill: transparent; stroke: #bfe8d6; stroke-width: 4 * s; stroke-line-cap: round; commands: "M92 30a26 26 0 0 1 36 0"; }
+        }
+        Rectangle { x: 0; y: s * Loop.in-y(0.4, 0.48); width: parent.width; height: parent.height; opacity: Loop.in-o(0.4, 0.48);
+            Path { width: 220 * s; height: 110 * s; viewbox-width: 220; viewbox-height: 110; fill: transparent; stroke: #bfe8d6; stroke-width: 4 * s; stroke-line-cap: round; commands: "M83 20a39 39 0 0 1 54 0"; }
+        }
+        Rectangle { x: 106 * s; y: 46 * s; width: 8 * s; height: 8 * s; border-radius: 4 * s; background: #bfe8d6; }
+        Rectangle { x: 30.5 * s; y: 48.5 * s; width: 65 * s; height: 45 * s; border-radius: 7.5 * s; border-width: 3 * s; border-color: #ffffff; background: transparent; }
+        Path { width: 220 * s; height: 110 * s; viewbox-width: 220; viewbox-height: 110; fill: transparent; stroke: #ffffff; stroke-width: 3 * s; stroke-line-cap: round; commands: "M26 100h74"; }
+        Rectangle { x: 146.5 * s; y: 48.5 * s; width: 31 * s; height: 53 * s; border-radius: 7.5 * s; border-width: 3 * s; border-color: #ffffff; background: transparent; }
+        Rectangle { x: 50 * s; y: 66 * s; width: 7 * s; height: 16 * s; border-radius: 3 * s; background: #3ecfa8; }
+        Rectangle { x: 60 * s; y: 60 * s; width: 7 * s; height: 22 * s; border-radius: 3 * s; background: #3ecfa8; }
+        Rectangle { x: 70 * s; y: 66 * s; width: 7 * s; height: 16 * s; border-radius: 3 * s; background: #3ecfa8; }
+        Rectangle { x: 158 * s; y: 66 * s; width: 8 * s; height: 24 * s; border-radius: 3 * s; background: #3ecfa8; }
+    }
+    if scene == "th3": Rectangle {
+        property <length> s: root.width / 220;
+        accessible-role: image;
+        accessible-label: "A phone scans the QR code, then Start is tapped on the phone";
+        Rectangle { x: 0 * s; y: 0 * s; width: 220 * s; height: 110 * s; border-radius: 12 * s; background: #0c4a3e; }
+        Rectangle { x: 28 * s; y: 24 * s; width: 62 * s; height: 62 * s; border-radius: 8 * s; background: #ffffff; }
+        Path { width: 220 * s; height: 110 * s; viewbox-width: 220; viewbox-height: 110; fill: #10211d; commands: "M36 32h18v18h-18zM64 32h18v18h-18zM36 60h18v18h-18zM64 60h8v8h-8zM74 70h8v8h-8zM64 72h6v6h-6z"; }
+        Path { width: 220 * s; height: 110 * s; viewbox-width: 220; viewbox-height: 110; fill: #ffffff; commands: "M41 37h8v8h-8zM69 37h8v8h-8zM41 65h8v8h-8z"; }
+        Rectangle { x: 132 * s; y: 8 * s; width: 58 * s; height: 96 * s; border-radius: 9 * s; background: #f3f6f4; }
+        Rectangle { x: 0; y: s * Loop.in-y(0.24, 0.32); width: parent.width; height: parent.height; opacity: Loop.in-o(0.24, 0.32);
+            Rectangle { x: 140 * s; y: 62 * s; width: 42 * s; height: 24 * s; border-radius: 7 * s; background: #ffc23d; }
+            Text { x: 101 * s; width: 120 * s; y: 73.68 * s - self.height / 2; horizontal-alignment: center; text: "Start"; font-size: 12 * s; font-weight: 700; color: #10211d; accessible-role: none; }
+        }
+        Rectangle { x: 150 * s; y: 30 * s; width: 5 * s; height: 12 * s; border-radius: 2 * s; background: #0c4a3e; }
+        Rectangle { x: 158 * s; y: 24 * s; width: 5 * s; height: 24 * s; border-radius: 2 * s; background: #0c4a3e; }
+        Rectangle { x: 166 * s; y: 30 * s; width: 5 * s; height: 12 * s; border-radius: 2 * s; background: #0c4a3e; }
+        Path { width: 220 * s; height: 110 * s; viewbox-width: 220; viewbox-height: 110; fill: #000000; stroke: #bfe8d6; stroke-width: 4 * s; stroke-line-cap: round; commands: "M98 55h24"; }
+    }
+    if scene == "th4": Rectangle {
+        property <length> s: root.width / 220;
+        accessible-role: image;
+        accessible-label: "The laptop plays and all phones move in one beat";
+        Rectangle { x: 0 * s; y: 0 * s; width: 220 * s; height: 110 * s; border-radius: 12 * s; background: #0c4a3e; }
+        Path { width: 220 * s; height: 110 * s; viewbox-width: 220; viewbox-height: 110; fill: #000000; stroke: #7fb3a4; stroke-width: 2 * s; commands: "M14 96h192"; }
+        Rectangle { x: 70.5 * s; y: 32.5 * s; width: 79 * s; height: 53 * s; border-radius: 8.5 * s; border-width: 3 * s; border-color: #ffffff; background: transparent; }
+        Path { width: 220 * s; height: 110 * s; viewbox-width: 220; viewbox-height: 110; fill: #ffffff; commands: "M102 48l18 11-18 11z"; }
+        Rectangle { x: 0; y: s * Loop.hop(0.4); width: parent.width; height: parent.height;
+            Rectangle { x: 22 * s; y: 52 * s; width: 16 * s; height: 44 * s; border-radius: 6 * s; background: #3ecfa8; }
+            Rectangle { x: 46 * s; y: 40 * s; width: 16 * s; height: 56 * s; border-radius: 6 * s; background: #3ecfa8; }
+            Rectangle { x: 158 * s; y: 40 * s; width: 16 * s; height: 56 * s; border-radius: 6 * s; background: #3ecfa8; }
+            Rectangle { x: 182 * s; y: 52 * s; width: 16 * s; height: 44 * s; border-radius: 6 * s; background: #3ecfa8; }
+        }
+    }
+    if scene == "rm1": Rectangle {
+        property <length> s: root.width / 220;
+        accessible-role: image;
+        accessible-label: "Open a room shows a QR code and a code";
+        Rectangle { x: 0 * s; y: 0 * s; width: 220 * s; height: 110 * s; border-radius: 12 * s; background: #0c4a3e; }
+        Rectangle { x: 18 * s; y: 42 * s; width: 92 * s; height: 28 * s; border-radius: 8 * s; background: #ffc23d; }
+        Text { x: 4 * s; width: 120 * s; y: 56.32 * s - self.height / 2; horizontal-alignment: center; text: "Open a room"; font-size: 13 * s; font-weight: 700; color: #10211d; accessible-role: none; }
+        Rectangle { property <length> r: 19 * s * Loop.tap-size(); x: 64 * s - r; y: 56 * s - r; width: 2 * r; height: 2 * r; border-radius: r; opacity: Loop.tap-o(); border-width: 4 * s; border-color: #ffffff; }
+        Rectangle { x: 0; y: s * Loop.in-y(0.4, 0.48); width: parent.width; height: parent.height; opacity: Loop.in-o(0.4, 0.48);
+            Rectangle { x: 136 * s; y: 18 * s; width: 60 * s; height: 74 * s; border-radius: 8 * s; background: #ffffff; }
+            Path { width: 220 * s; height: 110 * s; viewbox-width: 220; viewbox-height: 110; fill: #10211d; commands: "M144 26h16v16h-16zM172 26h16v16h-16zM144 52h16v16h-16zM170 52h8v8h-8zM180 60h8v8h-8z"; }
+            Rectangle { x: 146 * s; y: 77 * s; width: 40 * s; height: 6 * s; border-radius: 3 * s; background: #0c4a3e; }
+        }
+    }
+    if scene == "rm2": Rectangle {
+        property <length> s: root.width / 220;
+        accessible-role: image;
+        accessible-label: "The link goes to a friend's phone";
+        Rectangle { x: 0 * s; y: 0 * s; width: 220 * s; height: 110 * s; border-radius: 12 * s; background: #0c4a3e; }
+        Rectangle { x: 14.5 * s; y: 30.5 * s; width: 69 * s; height: 47 * s; border-radius: 7.5 * s; border-width: 3 * s; border-color: #ffffff; background: transparent; }
+        Path { width: 220 * s; height: 110 * s; viewbox-width: 220; viewbox-height: 110; fill: transparent; stroke: #ffffff; stroke-width: 3 * s; stroke-line-cap: round; commands: "M10 84h78"; }
+        Rectangle { x: 138.5 * s; y: 8.5 * s; width: 57 * s; height: 93 * s; border-radius: 10.5 * s; border-width: 3 * s; border-color: #ffffff; background: transparent; }
+        Rectangle { x: s * Loop.send-x(); y: 0; width: parent.width; height: parent.height; opacity: Loop.send-o();
+            Rectangle { x: 148 * s; y: 42 * s; width: 38 * s; height: 26 * s; border-radius: 8 * s; background: #bfe8d6; }
+            Path { width: 220 * s; height: 110 * s; viewbox-width: 220; viewbox-height: 110; fill: transparent; stroke: #0c4a3e; stroke-width: 2.5 * s; stroke-line-cap: round; commands: "M161 55h12M160 50h-2a5 5 0 0 0 0 10h2M174 50h2a5 5 0 0 1 0 10h-2"; }
+        }
+    }
+    if scene == "rm3": Rectangle {
+        property <length> s: root.width / 220;
+        accessible-role: image;
+        accessible-label: "Your PC plays first, guests hear it together about three seconds later";
+        Rectangle { x: 0 * s; y: 0 * s; width: 220 * s; height: 110 * s; border-radius: 12 * s; background: #0c4a3e; }
+        Path { width: 220 * s; height: 110 * s; viewbox-width: 220; viewbox-height: 110; fill: #000000; stroke: #7fb3a4; stroke-width: 2 * s; commands: "M14 92h192"; }
+        Rectangle { x: 0; y: s * Loop.hop(0.4); width: parent.width; height: parent.height;
+            Rectangle { x: 24 * s; y: 36 * s; width: 20 * s; height: 56 * s; border-radius: 7 * s; background: #bfe8d6; }
+        }
+        Rectangle { x: 0; y: s * Loop.hop(0.6); width: parent.width; height: parent.height;
+            Rectangle { x: 122 * s; y: 50 * s; width: 14 * s; height: 42 * s; border-radius: 5 * s; background: #3ecfa8; }
+            Rectangle { x: 142 * s; y: 42 * s; width: 14 * s; height: 50 * s; border-radius: 5 * s; background: #3ecfa8; }
+            Rectangle { x: 162 * s; y: 50 * s; width: 14 * s; height: 42 * s; border-radius: 5 * s; background: #3ecfa8; }
+            Rectangle { x: 182 * s; y: 42 * s; width: 14 * s; height: 50 * s; border-radius: 5 * s; background: #3ecfa8; }
+        }
+        Text { x: 22 * s; width: 120 * s; y: 50.96 * s - self.height / 2; horizontal-alignment: center; text: "3 s"; font-size: 14 * s; font-weight: 700; color: #ffffff; accessible-role: none; }
+        Path { width: 220 * s; height: 110 * s; viewbox-width: 220; viewbox-height: 110; fill: transparent; stroke: #ffffff; stroke-width: 2.5 * s; stroke-line-cap: round; commands: "M58 66h48m-7-6 7 6-7 6"; }
+    }
+    if scene == "rm4": Rectangle {
+        property <length> s: root.width / 220;
+        accessible-role: image;
+        accessible-label: "Pressing Play on a request moves it to the top";
+        Rectangle { x: 0 * s; y: 0 * s; width: 220 * s; height: 110 * s; border-radius: 12 * s; background: #0c4a3e; }
+        Rectangle { x: 32 * s; y: 12 * s; width: 156 * s; height: 98 * s; border-radius: 8 * s; background: #f3f6f4; }
+        Rectangle { x: 32 * s; y: 98 * s; width: 156 * s; height: 12 * s; background: #f3f6f4; }
+        Rectangle { x: 44 * s; y: 24 * s; width: 50 * s; height: 6 * s; border-radius: 3 * s; background: #51635d; }
+        Rectangle { x: 44 * s; y: 86 * s; width: 64 * s; height: 6 * s; border-radius: 3 * s; background: #51635d; }
+        Rectangle { x: 0; y: s * Loop.up(); width: parent.width; height: parent.height;
+            Rectangle { x: 40 * s; y: 40 * s; width: 140 * s; height: 28 * s; border-radius: 7 * s; background: #bfe8d6; }
+            Rectangle { x: 48 * s; y: 51 * s; width: 60 * s; height: 6 * s; border-radius: 3 * s; background: #0c4a3e; }
+            Rectangle { x: 134 * s; y: 44 * s; width: 40 * s; height: 20 * s; border-radius: 6 * s; background: #0c4a3e; }
+            Text { x: 94 * s; width: 120 * s; y: 53.68 * s - self.height / 2; horizontal-alignment: center; text: "Play"; font-size: 12 * s; font-weight: 700; color: #ffffff; accessible-role: none; }
+        }
+    }
+    if scene == "sh1": Rectangle {
+        property <length> s: root.width / 220;
+        accessible-role: image;
+        accessible-label: "Pressing Share my screen shows an address and a code";
+        Rectangle { x: 0 * s; y: 0 * s; width: 220 * s; height: 110 * s; border-radius: 12 * s; background: #0c4a3e; }
+        Rectangle { x: 50 * s; y: 12 * s; width: 120 * s; height: 28 * s; border-radius: 8 * s; background: #ffc23d; }
+        Text { x: 50 * s; width: 120 * s; y: 26.32 * s - self.height / 2; horizontal-alignment: center; text: "Share my screen"; font-size: 13 * s; font-weight: 700; color: #10211d; accessible-role: none; }
+        Rectangle { property <length> r: 19 * s * Loop.tap-size(); x: 110 * s - r; y: 26 * s - r; width: 2 * r; height: 2 * r; border-radius: r; opacity: Loop.tap-o(); border-width: 4 * s; border-color: #ffffff; }
+        Rectangle { x: 0; y: s * Loop.in-y(0.4, 0.48); width: parent.width; height: parent.height; opacity: Loop.in-o(0.4, 0.48);
+            Rectangle { x: 34 * s; y: 54 * s; width: 152 * s; height: 42 * s; border-radius: 8 * s; background: #f3f6f4; }
+            Rectangle { x: 46 * s; y: 64 * s; width: 66 * s; height: 7 * s; border-radius: 3.5 * s; background: #51635d; }
+            Rectangle { x: 46 * s; y: 79 * s; width: 44 * s; height: 7 * s; border-radius: 3.5 * s; background: #51635d; }
+            Text { x: 90 * s; width: 120 * s; y: 75.24 * s - self.height / 2; horizontal-alignment: center; text: "4827"; font-size: 16 * s; font-weight: 700; color: #10211d; accessible-role: none; }
+        }
+    }
+    if scene == "sh2": Rectangle {
+        property <length> s: root.width / 220;
+        accessible-role: image;
+        accessible-label: "The address and the code are typed on the other PC";
+        Rectangle { x: 0 * s; y: 0 * s; width: 220 * s; height: 110 * s; border-radius: 12 * s; background: #0c4a3e; }
+        Rectangle { x: 44.5 * s; y: 8.5 * s; width: 131 * s; height: 83 * s; border-radius: 9.5 * s; border-width: 3 * s; border-color: #ffffff; background: transparent; }
+        Path { width: 220 * s; height: 110 * s; viewbox-width: 220; viewbox-height: 110; fill: transparent; stroke: #ffffff; stroke-width: 3 * s; stroke-line-cap: round; commands: "M36 100h148"; }
+        Rectangle { x: 59 * s; y: 23 * s; width: 102 * s; height: 22 * s; border-radius: 7 * s; border-width: 2 * s; border-color: #bfe8d6; background: transparent; }
+        Rectangle { x: 59 * s; y: 53 * s; width: 102 * s; height: 22 * s; border-radius: 7 * s; border-width: 2 * s; border-color: #bfe8d6; background: transparent; }
+        Rectangle { x: 0; y: s * Loop.in-y(0.08, 0.16); width: parent.width; height: parent.height; opacity: Loop.in-o(0.08, 0.16);
+            Rectangle { x: 68 * s; y: 31 * s; width: 60 * s; height: 6 * s; border-radius: 3 * s; background: #ffffff; }
+        }
+        Rectangle { x: 0; y: s * Loop.in-y(0.24, 0.32); width: parent.width; height: parent.height; opacity: Loop.in-o(0.24, 0.32);
+            Rectangle { x: 68 * s; y: 61 * s; width: 8 * s; height: 6 * s; border-radius: 2 * s; background: #ffffff; }
+        }
+        Rectangle { x: 0; y: s * Loop.in-y(0.24, 0.32); width: parent.width; height: parent.height; opacity: Loop.in-o(0.24, 0.32);
+            Rectangle { x: 80 * s; y: 61 * s; width: 8 * s; height: 6 * s; border-radius: 2 * s; background: #ffffff; }
+        }
+        Rectangle { x: 0; y: s * Loop.in-y(0.4, 0.48); width: parent.width; height: parent.height; opacity: Loop.in-o(0.4, 0.48);
+            Rectangle { x: 92 * s; y: 61 * s; width: 8 * s; height: 6 * s; border-radius: 2 * s; background: #ffffff; }
+        }
+        Rectangle { x: 0; y: s * Loop.in-y(0.4, 0.48); width: parent.width; height: parent.height; opacity: Loop.in-o(0.4, 0.48);
+            Rectangle { x: 104 * s; y: 61 * s; width: 8 * s; height: 6 * s; border-radius: 2 * s; background: #ffffff; }
+        }
+    }
+    if scene == "sh3": Rectangle {
+        property <length> s: root.width / 220;
+        accessible-role: image;
+        accessible-label: "The owner picks one of three equal answers";
+        Rectangle { x: 0 * s; y: 0 * s; width: 220 * s; height: 110 * s; border-radius: 12 * s; background: #0c4a3e; }
+        Rectangle { x: 26 * s; y: 8 * s; width: 168 * s; height: 94 * s; border-radius: 9 * s; background: #f3f6f4; }
+        Rectangle { x: 37 * s; y: 16 * s; width: 146 * s; height: 24 * s; border-radius: 7 * s; border-width: 2 * s; border-color: #6b8078; background: transparent; }
+        Rectangle { x: 37 * s; y: 43 * s; width: 146 * s; height: 24 * s; border-radius: 7 * s; border-width: 2 * s; border-color: #6b8078; background: transparent; }
+        Rectangle { x: 37 * s; y: 70 * s; width: 146 * s; height: 24 * s; border-radius: 7 * s; border-width: 2 * s; border-color: #6b8078; background: transparent; }
+        Text { x: 50 * s; width: 120 * s; y: 27.68 * s - self.height / 2; horizontal-alignment: center; text: "Don't allow"; font-size: 12 * s; font-weight: 600; color: #10211d; accessible-role: none; }
+        Text { x: 50 * s; width: 120 * s; y: 54.68 * s - self.height / 2; horizontal-alignment: center; text: "Only let them see"; font-size: 12 * s; font-weight: 600; color: #10211d; accessible-role: none; }
+        Text { x: 50 * s; width: 120 * s; y: 81.68 * s - self.height / 2; horizontal-alignment: center; text: "See and control"; font-size: 12 * s; font-weight: 600; color: #10211d; accessible-role: none; }
+        Rectangle { x: 0; y: s * Loop.in-y(0.4, 0.48); width: parent.width; height: parent.height; opacity: Loop.in-o(0.4, 0.48);
+            Rectangle { x: 35 * s; y: 41 * s; width: 150 * s; height: 28 * s; border-radius: 9 * s; border-width: 4 * s; border-color: #0c4a3e; background: transparent; }
+        }
+    }
+    if scene == "sh4": Rectangle {
+        property <length> s: root.width / 220;
+        accessible-role: image;
+        accessible-label: "A bar with Stop always stays on top of the screen";
+        Rectangle { x: 0 * s; y: 0 * s; width: 220 * s; height: 110 * s; border-radius: 12 * s; background: #0c4a3e; }
+        Rectangle { x: 34 * s; y: 8 * s; width: 152 * s; height: 86 * s; border-radius: 8 * s; background: #bfe8d6; }
+        Path { width: 220 * s; height: 110 * s; viewbox-width: 220; viewbox-height: 110; fill: #000000; stroke: #ffffff; stroke-width: 3 * s; stroke-line-cap: round; commands: "M26 101h168"; }
+        Rectangle { x: s * Loop.send-x(); y: 0; width: parent.width; height: parent.height; opacity: Loop.send-o();
+            Rectangle { x: 104 * s; y: 48 * s; width: 66 * s; height: 36 * s; border-radius: 5 * s; background: #0c4a3e; }
+        }
+        Rectangle { x: 46 * s; y: 42 * s; width: 60 * s; height: 38 * s; border-radius: 5 * s; background: #2b6156; }
+        Rectangle { x: 62 * s; y: 12 * s; width: 96 * s; height: 24 * s; border-radius: 7 * s; background: #10211d; }
+        Rectangle { x: 70 * s; y: 21 * s; width: 34 * s; height: 5 * s; border-radius: 2.5 * s; background: #a9c0b8; }
+        Rectangle { x: 112 * s; y: 16 * s; width: 40 * s; height: 16 * s; border-radius: 5 * s; background: #ffc23d; }
+        Text { x: 72 * s; width: 120 * s; y: 24.04 * s - self.height / 2; horizontal-alignment: center; text: "Stop"; font-size: 11 * s; font-weight: 700; color: #10211d; accessible-role: none; }
+    }
+}
