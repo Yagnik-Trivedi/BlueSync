@@ -9,9 +9,11 @@ use engine::room::{self, Room, View};
 use engine::{clip, platform};
 use slint::{ComponentHandle, SharedString, Weak};
 
-use crate::{App, ChatLine, RoomUi, ShareBar, qr_image, share, updated};
+use crate::{App, Asked, ChatLine, RoomUi, ShareBar, qr_image, share, updated};
 
 const CLOUDFLARED_URL: &str = "https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/";
+
+const ROOM_PAGE: i32 = 1; // `page` in app.slint
 
 type Shared = Rc<RefCell<Rooms>>;
 
@@ -19,6 +21,9 @@ pub struct Rooms {
     win: Weak<App>,
     room: Option<Room>,
     shown: Option<View>,
+    /// The requests up to this id were there when the page was last looked at.
+    seen: u64,
+    looking: bool,
     /// On screen exactly while the guests see this one.
     bar: Option<ShareBar>,
     found: Option<mpsc::Receiver<Result<String, String>>>,
@@ -29,6 +34,8 @@ pub fn new(app: &App) -> Shared {
         win: app.as_weak(),
         room: None,
         shown: None,
+        seen: 0,
+        looking: false,
         bar: None,
         found: None,
     }));
@@ -136,6 +143,7 @@ impl Rooms {
                     w.set_locked(false);
                 }
                 self.room = Some(room);
+                self.seen = 0;
                 self.note("");
             }
             Err(e) => self.note(&format!("Could not open a room: {e}")),
@@ -207,7 +215,15 @@ impl Rooms {
             return Vec::new();
         };
         let (view, unread) = (room.view(), room.take_unread());
-        if self.shown.as_ref() != Some(&view) {
+        let looking =
+            (self.win.upgrade()).is_some_and(|w| w.get_page() == ROOM_PAGE && !w.get_away());
+        // "New" goes away with the look, not under the eyes.
+        let looked = self.looking && !looking;
+        self.looking = looking;
+        if looked {
+            self.seen = view.requests.iter().map(|r| r.id).fold(self.seen, u64::max);
+        }
+        if looked || self.shown.as_ref() != Some(&view) {
             self.show(&view);
         }
         unread
@@ -230,7 +246,13 @@ impl Rooms {
             who: who.into(),
             text: text.into(),
         };
-        let requests: Vec<_> = (v.requests.iter()).map(|r| line(&r.who, &r.text)).collect();
+        let requests = (v.requests.iter())
+            .map(|r| Asked {
+                who: r.who.as_str().into(),
+                text: r.text.as_str().into(),
+                fresh: r.id > self.seen,
+            })
+            .collect();
         w.set_requests(updated(w.get_requests(), requests));
         let guests: Vec<SharedString> = v.guests.iter().map(|g| g.1.as_str().into()).collect();
         w.set_guests(updated(w.get_guests(), guests));

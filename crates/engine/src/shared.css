@@ -1,36 +1,39 @@
 /* Put into receiver.html, room.html and files.html. The design's "One line": sound stands above
 the edge between header and main, words and buttons are below it. Colours as in crates/ui/ui/app.slint. */
-:root{color-scheme:light;--pine:#0c4a3e;--deep:#08352c;--glass:#2b6156;--mint:#bfe8d6;--leaf:#3ecfa8;--gold:#ffc23d;--edge:#7fb3a4;--ctl:#6b8078;--soft:#e3efe9;--paper:#f3f6f4;--ink:#10211d;--dim:#51635d;--line:#d5dfda}
+:root{color-scheme:light dark;--pine:#0c4a3e;--deep:#08352c;--glass:#2b6156;--mint:#bfe8d6;--leaf:#3ecfa8;--gold:#ffc23d;--edge:#7fb3a4;--ctl:#6b8078;--soft:#e3efe9;--card:#fff;--ok:#0c4a3e;--on:#10211d;--paper:#f3f6f4;--ink:#10211d;--dim:#51635d;--line:#d5dfda}
+@media(prefers-color-scheme:dark){:root{--paper:#10211d;--card:#1c332d;--soft:#24413a;--ink:#eef5f2;--dim:#a9c0b8;--line:#35524a;--ctl:#74978b;--ok:#3ecfa8}}
 *{box-sizing:border-box}[hidden]{display:none!important}
 html{background:var(--pine)}
-body{margin:0;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;color:#fff;font:17px/1.38 system-ui,"Segoe UI",sans-serif}
+body{margin:0;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;color:#fff;font:1.0625rem/1.38 system-ui,"Segoe UI",sans-serif}
 h1,h2,p,ol{margin:0}h1{font-size:1.7rem;line-height:1.2;letter-spacing:-.01em;font-weight:600;overflow-wrap:anywhere}h2{font-size:1.25rem;font-weight:600}
 header,main{width:100%;padding:1.25rem;display:grid;gap:1rem;align-content:start}
 header>*,main>*{min-width:0}
 main{flex:1;background:var(--paper);color:var(--ink)}
-.top{display:flex;align-items:center;gap:.6rem;min-height:2.75rem;font-size:1.2rem;font-weight:700}.top b{flex:1}
-.top svg{width:1.75rem;height:1.75rem;fill:var(--gold)}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;min-height:2.75rem;font-size:1.2rem;font-weight:700}.top b{flex:1}
+.top svg{flex:none;width:1.75rem;height:1.75rem;fill:var(--gold)}
 label{display:block;font-weight:600}label .val{float:right;font-weight:400;color:var(--mint)}
 .dim{color:var(--dim);font-size:.95rem}header .dim{color:var(--mint)}
 input:not([type=range]){display:block;width:100%;min-width:0;min-height:3.1rem;margin-top:.35rem;padding:.6rem .9rem;font:inherit;
-color:var(--ink);background:#fff;border:1.5px solid var(--ctl);border-radius:12px}
+color:var(--ink);background:var(--card);border:1.5px solid var(--ctl);border-radius:12px}
 #setup{display:grid;gap:1rem}#code{font-size:1.6rem;font-weight:700;letter-spacing:.3em}
 input[type=range]{display:block;width:100%;height:2.75rem;margin:0;accent-color:var(--gold);color-scheme:dark}
 button,.btn{display:inline-flex;align-items:center;justify-content:center;min-height:3.1rem;padding:.5rem 1.15rem;border:1.5px solid var(--edge);border-radius:12px;
 font:600 1rem system-ui,"Segoe UI",sans-serif;text-decoration:none;color:#fff;background:none;cursor:pointer}
-main button,main .btn{color:var(--ink);border-color:var(--ctl)}.gold,main .gold{color:var(--ink);background:var(--gold);border-color:var(--gold)}
+main button,main .btn{color:var(--ink);border-color:var(--ctl)}.gold,main .gold{color:var(--on);background:var(--gold);border-color:var(--gold)}
 @media(hover:hover){button:hover,.btn:hover{background:var(--glass)}main button:hover,main .btn:hover{background:var(--soft)}#go:hover,.gold:hover,main .gold:hover{background:#ffd069}}
 @media(prefers-reduced-motion:no-preference){button,.btn{transition:background-color .12s ease-out,transform .09s ease-out}button:active,.btn:active{transform:scale(.97)}.fill{transition:background-color .2s ease-out}}
-#go{width:100%;min-height:4rem;font-size:1.3rem;font-weight:700;color:var(--ink);background:var(--gold);border-color:var(--gold);border-radius:14px}
+#go{width:100%;min-height:4rem;font-size:1.3rem;font-weight:700;color:var(--on);background:var(--gold);border-color:var(--gold);border-radius:14px}
 /* The volume: a bar that stands on the line */
-.stand{display:flex;gap:1.25rem;align-items:flex-end;margin-bottom:-1.25rem}.stand>div{flex:1;min-width:0;padding-bottom:1.25rem}
+.stand{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:1.25rem;align-items:flex-end;margin-bottom:-1.25rem}.stand>div{flex:1 1 9rem;min-width:0;padding-bottom:1.25rem}
 .vol{flex:none;text-align:center}.vol b{display:block;font-size:1.25rem}.bar{position:relative;display:block;width:112px;height:min(38vh,15rem);margin-top:.4rem}
 .track,.fill{position:absolute;inset:0;border-radius:30px 30px 0 0}.track{overflow:hidden;background:var(--glass);box-shadow:inset 0 0 0 1.5px var(--edge)}
 .fill{background:var(--mint)}.on .fill{background:var(--leaf)}
 .vol input[type=range]{position:absolute;inset:0;z-index:2;width:100%;height:100%;opacity:0;writing-mode:vertical-lr;direction:rtl;touch-action:none;cursor:ns-resize}
 .vol input:focus-visible~.track{outline:3px solid var(--gold);outline-offset:3px}
-:focus-visible{outline:3px solid var(--gold);outline-offset:2px}main :focus-visible{outline-color:var(--pine)}
-form{display:flex;gap:.5rem;align-items:flex-end}form label{flex:1;min-width:0}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}main :focus-visible{outline-color:var(--ok)}
+::placeholder{color:var(--dim);opacity:1}
+/* The 9rem: with large text, what stands beside goes below */
+form{display:flex;flex-wrap:wrap;gap:.5rem;align-items:flex-end}form label{flex:1 1 9rem;min-width:0}
 .row{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.7rem}
 #pic{display:block;width:100%;border-radius:12px;background:#000}
 #pic.full{position:fixed;inset:0;z-index:8;height:100%;border-radius:0;object-fit:contain}

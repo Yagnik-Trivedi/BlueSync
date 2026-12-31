@@ -192,6 +192,28 @@ public final class MainActivity extends Activity {
         share = button(far, "", false, v -> sharePhone());
         pcStatus = text(far, "", 15, R.color.ink);
 
+        LinearLayout help = section(sheet, "How it works", "Short guides");
+        guide(help, "Play along with a laptop", R.drawable.guide_theater,
+                "Put the laptop and this phone on the same Wi-Fi or hotspot.",
+                "On the laptop open Theater and press \"Start\".",
+                "Type the room code here. Or scan the QR code and tap \"Open it\" on the page.",
+                "Press \"Start\" here and play anything on the laptop.",
+                "It also plays with the screen off. Video on the laptop runs 0.25 seconds or more ahead of the sound. The sound is not encrypted, so use a Wi-Fi you trust.");
+        if (Build.VERSION.SDK_INT >= 29) {
+            guide(help, "Host an online room", R.drawable.guide_room,
+                    "Open \"Host an online room\" and press \"Open a room\".",
+                    "Press \"Send the link\", or let friends scan the QR code.",
+                    "Play anything on this phone.",
+                    "Press \"Play\" on a request under \"Up next\".",
+                    "Everything the phone plays is sent. Up to 10 guests, sound only, about 6 seconds later. Some apps, like Spotify, do not allow it. Keep the phone unlocked while hosting.");
+        }
+        guide(help, "My PC, from anywhere", R.drawable.guide_share,
+                "Install the free Tailscale on the PC and this phone, with the same account.",
+                "On the PC open Share screen and switch on \"Let my paired phones use this PC\".",
+                "Type the address it shows here and press \"Control the PC\".",
+                "The first time, allow this phone on the PC. Both must show the same number.",
+                "The PC must be on, awake and unlocked.");
+
         row(sheet, "Sound stops with the screen off?", "Exclude BlueSync from battery saving", v -> {
             try {
                 startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
@@ -653,6 +675,20 @@ public final class MainActivity extends Activity {
             sign.setContentDescription(open ? "Open" : "Closed");
         });
         return inside;
+    }
+
+    /** `texts`: the steps, and last what is good to know. */
+    private void guide(LinearLayout to, String title, int picture, String... texts) {
+        heading(to, title, 20, getColor(R.color.ink));
+        ImageView i = new ImageView(this);
+        i.setImageResource(picture);
+        i.setBackground(standing(getColor(R.color.pine))); // the drawing stands on its lower edge
+        i.setPadding(dp(16), dp(16), dp(16), 0);
+        LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(136));
+        at.setMargins(0, dp(6), 0, dp(6));
+        to.addView(i, at);
+        for (int k = 0; k < texts.length - 1; k++) text(to, k + 1 + ". " + texts[k], 16, R.color.ink);
+        text(to, "Good to know: " + texts[texts.length - 1], 15, R.color.dim).setPadding(0, dp(5), 0, dp(16));
     }
 
     private void bubble(LinearLayout to, String who, String s) {

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Guide picture of the design; the same as in crates/ui/ui/pics.slint -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="195dp" android:height="91dp" android:viewportWidth="240" android:viewportHeight="112">
+    <path android:strokeColor="#7FB3A4" android:strokeWidth="3" android:strokeLineCap="round"
+        android:pathData="M58.0 58.0L59.0 56.3M64.4 49.1L65.7 47.6M72.2 41.4L73.8 40.1M81.3 35.1L83.0 34.1M91.2 30.3L93.0 29.6M101.7 27.1L103.6 26.7M112.5 25.3L114.5 25.2M123.5 25.1L125.5 25.2M134.4 26.3L136.4 26.7M145.1 29.0L147.0 29.6M155.2 33.2L157.0 34.1M164.6 38.9L166.2 40.1M172.9 46.1L174.3 47.6M179.9 54.6L181.0 56.3" />
+    <path android:strokeColor="#7FB3A4" android:strokeWidth="3" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M4 111V66l34-24 34 24v45M168 111V66l34-24 34 24v45" />
+    <path android:fillColor="#3ECFA8"
+        android:pathData="M22,80h2a5,5 0 0 1 5,5v30a5,5 0 0 1 -5,5h-2a5,5 0 0 1 -5,-5v-30a5,5 0 0 1 5,-5z" />
+    <path android:fillColor="#3ECFA8"
+        android:pathData="M37,68h2a5,5 0 0 1 5,5v42a5,5 0 0 1 -5,5h-2a5,5 0 0 1 -5,-5v-42a5,5 0 0 1 5,-5z" />
+    <path android:fillColor="#3ECFA8"
+        android:pathData="M52,80h2a5,5 0 0 1 5,5v30a5,5 0 0 1 -5,5h-2a5,5 0 0 1 -5,-5v-30a5,5 0 0 1 5,-5z" />
+    <path android:fillColor="#3ECFA8"
+        android:pathData="M193,80h2a5,5 0 0 1 5,5v30a5,5 0 0 1 -5,5h-2a5,5 0 0 1 -5,-5v-30a5,5 0 0 1 5,-5z" />
+    <path android:fillColor="#3ECFA8"
+        android:pathData="M209,68h2a5,5 0 0 1 5,5v42a5,5 0 0 1 -5,5h-2a5,5 0 0 1 -5,-5v-42a5,5 0 0 1 5,-5z" />
+    <path android:fillColor="#BFE8D6"
+        android:pathData="M96 58h48a7 7 0 0 1 7 7v16a7 7 0 0 1-7 7h-30l-11 10v-10h-7a7 7 0 0 1-7-7V65a7 7 0 0 1 7-7z" />
+    <path android:fillColor="#000000" android:strokeColor="#0C4A3E" android:strokeWidth="3" android:strokeLineCap="round"
+        android:pathData="M102 68h36M102 77h22" />
+</vector>

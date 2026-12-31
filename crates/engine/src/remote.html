@@ -4,7 +4,7 @@
 <meta name="theme-color" content="#0c4a3e"><meta name="mobile-web-app-capable" content="yes"><title>BlueSync PC</title>
 <style>
 :root{color-scheme:dark}*{box-sizing:border-box}[hidden]{display:none!important}
-html,body{margin:0;height:100%;overflow:hidden;background:#0c4a3e;color:#ffffff;font:16px/1.45 system-ui,sans-serif;overscroll-behavior:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#0c4a3e;color:#ffffff;font:1rem/1.45 system-ui,sans-serif;overscroll-behavior:none}
 body{display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 #start{margin:auto;padding:1.5rem;max-width:26rem}h1{font-size:1.7rem;line-height:1.2;font-weight:600;letter-spacing:-.01em;margin:0 0 .5rem}
 #number{font-size:2.4rem;font-weight:700;letter-spacing:.15em;margin:.5rem 0}
@@ -15,10 +15,12 @@ button:active{background:#2b6156}button.on,#go{color:#10211d;background:#ffc23d;
 #pic{position:absolute;left:0;top:0;transform-origin:0 0}
 #start a{color:#3ecfa8;display:inline-block;padding:.7rem 0}
 #keys{display:flex;gap:.4rem;padding:.4rem;overflow-x:auto;flex:none}
-#more{position:fixed;inset:0;z-index:5;background:#000a;display:grid;place-items:center;padding:1rem;overflow:auto}
-#more>div{background:#08352c;border-radius:18px;padding:1rem;width:100%;max-width:30rem}
+#more,#hint{position:fixed;inset:0;z-index:5;background:#000a;display:grid;place-items:center;padding:1rem;overflow:auto}
+#more>div,#hint>div{background:#08352c;border-radius:18px;padding:1rem;width:100%;max-width:30rem}
 #more p{margin:0 0 .7rem}.row{display:flex;flex-wrap:wrap;gap:.5rem}#got a{color:#3ecfa8;display:block;padding:.5rem 0;overflow-wrap:anywhere}
 #text{width:100%;font:inherit;color:inherit;background:#0c4a3e;border:1.5px solid #7fb3a4;border-radius:12px;padding:.6rem;margin-bottom:.6rem}
+#hint h2{margin:0 0 .5rem;font-size:1.25rem;font-weight:600}#hint ul{list-style:none;margin:0 0 1rem;padding:0}#hint li{display:flex;gap:1rem;align-items:center;min-height:3.5rem;border-top:1px solid #2b6156}
+#hint svg{flex:none;width:2.75rem;height:2.75rem;fill:none;stroke:#bfe8d6;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}#hint button{width:100%}
 ::placeholder{color:#bfe8d6;opacity:.8}
 #type{position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;padding:0;border:0;font-size:16px}
 </style></head><body>
@@ -38,6 +40,13 @@ button:active{background:#2b6156}button.on,#go{color:#10211d;background:#ffc23d;
 <p class="row"><button id="copy">Copy to this phone</button><button id="put">Paste on the PC</button></p>
 <label>Send files to the PC<input id="files" type="file" multiple></label>
 <p class="row"><button id="done">Close</button><button onclick="location.href='/files'">Open the shared folder</button></p></div></div>
+<div id="hint" hidden role="dialog" aria-labelledby="hinttitle"><div><h2 id="hinttitle">Your finger is the mouse</h2><ul>
+<li><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="6" fill="#3ecfa8" stroke="none"/><circle cx="22" cy="22" r="14"/></svg><span><b>Tap</b> to click</span></li>
+<li><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="9" fill="#3ecfa8" stroke="none"/><path d="M22 6a16 16 0 1 1-16 16"/></svg><span><b>Hold</b> for a right click</span></li>
+<li><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="11" cy="22" r="6" fill="#3ecfa8" stroke="none"/><path d="M21 22h16m-6-6 6 6-6 6"/></svg><span><b>Move one finger</b> to drag</span></li>
+<li><svg viewBox="0 0 44 44" aria-hidden="true"><g fill="#3ecfa8" stroke="none"><circle cx="15" cy="22" r="5"/><circle cx="29" cy="22" r="5"/></g><path d="M22 14V4m-5 5 5-5 5 5M22 30v10m-5-5 5 5 5-5"/></svg><span><b>Move two fingers</b> up or down to scroll</span></li>
+<li><svg viewBox="0 0 44 44" aria-hidden="true"><g fill="#3ecfa8" stroke="none"><circle cx="17" cy="27" r="5"/><circle cx="27" cy="17" r="5"/></g><path d="M11 33l-6 6m0-7v7h7M33 11l6-6m0 7V5h-7"/></svg><span><b>Spread two fingers</b> to zoom, then move both to see another part</span></li>
+</ul><button id="gotit" class="on">Got it</button></div></div>
 <textarea id="type" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Type on the PC" tabindex="-1"></textarea>
 <script>
 /*shared.js*/
@@ -90,7 +99,7 @@ function leave(why) {
 }
 function show(on) {
   start.hidden = on; view.hidden = keys.hidden = !on;
-  if (!on) { next = []; type.blur(); more.hidden = true; }
+  if (!on) { next = []; type.blur(); more.hidden = hint.hidden = true; }
 }
 const send = b => { if (ws && ws.readyState === 1) ws.send(b); };
 function input(kind, a = 0, b = 0) {
@@ -108,7 +117,7 @@ function draw() {
   if (drawing || !next.length) return;
   const now = next, w = pic.width, h = pic.height; next = []; drawing = true;
   paint(now).then(() => {
-    if (view.hidden && ws) show(true);
+    if (view.hidden && ws) { show(true); hint.hidden = !!localStorage.bsHint; if (!hint.hidden) gotit.focus(); }
     if (pic.width !== w || pic.height !== h) { zoom = 1; panX = panY = 0; }
     place();
   }).catch(() => {}).finally(() => { drawing = false; now.forEach(() => send(new Uint8Array([2]))); draw(); });
@@ -222,6 +231,7 @@ function hear(d) {
   for (let i = 0; i < n; i++) c[i] = d.getInt16(5 + 2 * i, true) / 32768;
   const s = sound.createBufferSource(); s.buffer = b; s.connect(sound.destination); s.start(nextT); nextT += n / rate;
 }
+gotit.onclick = () => { localStorage.bsHint = '1'; hint.hidden = true; };
 clip.onclick = () => { more.hidden = false; };
 done.onclick = () => { more.hidden = true; };
 take.onclick = () => { got.textContent = ''; note.textContent = 'Asking the PC…'; send(new Uint8Array([16])); };

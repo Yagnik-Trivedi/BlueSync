@@ -47,6 +47,9 @@ just run bluesync.exe from this folder.
 Windows may warn about an unknown publisher (the app is not signed):
 More info > Run anyway. When the firewall asks, allow private AND public networks.
 
+The first start opens Home: the four things BlueSync can do, and a short guide
+with pictures for each.
+
 EARPHONE MODE (up to 5 Bluetooth devices, laptop silent)
 1. Connect the Bluetooth devices in Windows.
 2. Run bluesync.exe, choose Earphones, press "Use it" below each device, press Start.

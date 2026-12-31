@@ -69,6 +69,8 @@ Only one receiver page per phone, and never open the receiver page on the laptop
 | T60 | Shared folder ends | As T59 | While a large file is being saved, press "Stop sharing"; share again, then press "Remove" for the phone. Open `/files` on a device that is not paired | The download breaks off each time; the device that is not paired sees no names |
 | T61 | Home and guides | PC only | Delete `last.txt` or use a new Windows user, start BlueSync. Open each guide, press "How it works" on each tab, use only Tab, Space and Return, then Start from Home | Opens on Home; each link opens the right guide; everything can be reached; Start does the same as on Earphones or Theater |
 | T62 | New look on phones | 1 iPhone, 1 Android phone, also with 200 % text | Theater page, room page, control page, files page and the Android app: move the volume bar, turn the phone | Nothing cut off, the volume bar follows the finger and the page does not scroll with it |
+| T63 | Test clicks, leaving, "New" | PC, 2 Bluetooth devices, 1 phone, a room with 1 guest | Start, "Test clicks": press + or − until you hear one click, press "I hear one click". Theater: let a phone leave. Room: let the guest ask for a song while you are on another tab, look, change the tab, come back | The two marks come closer, join, and the clicks stop; the phone's bar sinks; "New" shows until you have looked and left the tab |
+| T64 | Finger hint | A phone paired with the PC | Open the control page, connect, press "Got it", connect again | The hint shows only the first time; each movement in it does what it says |
 
 Report for each: pass/fail, what you heard, and the status text shown in the app and on the phone.
 
@@ -103,3 +105,7 @@ Report for each: pass/fail, what you heard, and the status text shown in the app
   Pictures with sample data looked at: every tab at 1120 x 640 and 980 x 560, light and dark; web pages at 500 and
   1280 px. By keyboard, Start is the 7th stop, after Settings, and the access question opens on "Don't allow".
   Not looked at: the Android app on a screen, 200 % text, 360 px. Not run on devices: do T57 to T62.
+- 2026-12-31: the design's missing parts added: guides on Android, dark web pages, "New", the two clicks, leaving devices,
+  dashes, finger hint, README pictures. Looked at with sample data: the new Windows states, and all four web pages at 360 px,
+  light, dark and with 200 % text (which was cut off in places before; repaired). The Android app was only built and
+  linted, not seen on a screen. Not run on devices: do T57 to T64.

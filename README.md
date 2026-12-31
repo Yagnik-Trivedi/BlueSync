@@ -1,5 +1,7 @@
 # BlueSync
 
+![BlueSync. One sound, many devices, in step.](docs/banner.svg)
+
 Play one computer's sound in sync on several Bluetooth devices, phones and PCs.
 
 **Download the early test version 0.1.0:** [Windows and Android](https://github.com/Yagnik-Trivedi/BlueSync/releases/tag/v0.1.0)
@@ -14,13 +16,22 @@ Play one computer's sound in sync on several Bluetooth devices, phones and PCs.
 - **Listen with friends anywhere (Online room).** They open a link in a browser, hear what you play, chat and ask for songs.
 - **Share a screen or help someone.** Show your screen, or use another PC or your Android phone. The owner always decides first.
 
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/home-dark.png"><img src="docs/home-light.png" width="49%" alt="Home: what is playing and the four things BlueSync can do"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/earphones-dark.png"><img src="docs/earphones-light.png" width="49%" alt="Earphones: three devices playing, each with its volume bar and delay"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/theater-dark.png"><img src="docs/theater-light.png" width="49%" alt="Theater: four phones connected, with QR code and room code"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/room-dark.png"><img src="docs/room-light.png" width="49%" alt="Online room: song requests, chat and guests"></picture>
+
+*Drawn with sample names, from the newest code. Version 0.1.0 still has the earlier look and no Home tab.*
+
+![Any app plays sound; BlueSync on the PC sends it, timed to match, to Bluetooth earphones, to phones and PCs on the same Wi-Fi, or to friends anywhere](docs/how-it-works.svg)
+
 It works with almost any app that plays sound: films, YouTube, music, games, calls. Exceptions: apps set to their own output device, and a few that take over the sound card.
 
 ## Quick start
 
 **Windows:** extract the zip and run `Install.cmd` (no admin rights needed), or just run `bluesync.exe`. The app is not signed, so Windows may warn about an unknown publisher: More info > Run anyway. When the firewall asks, allow private and public networks.
 
-The first start opens **Home**: what is playing now, the four things BlueSync can do, and a short guide with pictures for each.
+From the version after 0.1.0, the first start opens **Home**: what is playing now, the four things BlueSync can do, and a short guide with pictures for each.
 
 **Earphones**
 1. Connect your Bluetooth devices in Windows and press "Use it" below each one you want.
@@ -168,6 +179,7 @@ crates/receiver  desktop receiver
 crates/ui        the BlueSync app (bluesync.exe), design in ui/app.slint
 android/         Android app: receiver, phone as source, room host (Java)
 scripts/         setup, packaging, installer, icon
+docs/            pictures for this page
 spikes/          Phase 0 feasibility test programs
 ```
 

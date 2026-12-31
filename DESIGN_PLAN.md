@@ -1,6 +1,6 @@
 # BlueSync: design plan
 
-Written 2026-12-31 at version 0.1.0 (commit `4b4a395`). **Built so far (2026-12-31):** steps 2 to 6 and most of step 7. Only the design's stylesheet, guide pictures and board "5 Motion" could be read, so the layouts of the other boards still have to be compared with the design. Missing: guides in the Android app, dark mode of the web pages, "New" on requests, the two clicks merging, the hint for finger movements on the control page. The prompt for Claude Design is in [DESIGN_PROMPT.md](DESIGN_PROMPT.md). [PLAN.md](PLAN.md) stays the source of truth for the app itself.
+Written 2026-12-31 at version 0.1.0 (commit `4b4a395`). **Built so far (2026-12-31):** steps 2 to 7. Only the design's stylesheet, guide pictures and board "5 Motion" could be read, so the layouts of the other boards still have to be compared with the design. The Android app has not been seen on a screen. The prompt for Claude Design is in [DESIGN_PROMPT.md](DESIGN_PROMPT.md). [PLAN.md](PLAN.md) stays the source of truth for the app itself.
 
 ## Start the next session with this
 
@@ -59,12 +59,12 @@ Most features have never run on real devices. [TESTING.md](TESTING.md) says whic
 Each step can be committed on its own. Checks are build, `cargo fmt`, `cargo clippy --workspace --all-targets -- -D warnings`, `node --check` for page scripts, Android build and lint, and pictures of the screens. Sound, phones and rooms wait for real devices.
 
 1. **Design.** Paste the prompt into Claude Design; it picks the best direction itself. Check: every state in the prompt has an artboard, and labels match the app.
-2. **Motion base in the Windows app.** *(Built 2026-12-31 with the values of the design's board "5 Motion", in `Motion` in `app.slint`. Still missing: devices leaving, the two clicks.)* Durations and easings in one place in `app.slint`; hover, press and tab change; "Calm mode" in Settings, saved like the other settings. Check: with Windows animations off, nothing moves.
+2. **Motion base in the Windows app.** *(Built 2026-12-31 with the values of the design's board "5 Motion", in `Motion` in `app.slint`.)* Durations and easings in one place in `app.slint`; hover, press and tab change; "Calm mode" in Settings, saved like the other settings. Check: with Windows animations off, nothing moves.
 3. **Home.** New tab, live strip from values the app already has (`running`, `devices`, `phones`, `RoomUi`, `ShareUi`), four choices, join field, guides, why, problems, footer. Its buttons only change the tab; they never start sound or sharing. Remember the last tab. Check: pictures at 1120 x 640 and 980 x 560, light and dark; keyboard only.
 4. **The other tabs.** New layout, "How it works", falling into step, joining and leaving. Check: pictures of every state in the prompt; processor use while the window plays and is hidden, compared with today.
 5. **Web pages.** `shared.css`, `receiver.html`, `room.html`; bring `remote.html` into the same style; `prefers-reduced-motion`. Check: pictures at 360, 390 and 1280 px, and 200 % text.
 6. **Android.** Same look, guides, native animations that follow the system setting. Check: build, lint, light and dark, large text, size of the APK before and after.
-7. **README and other texts.** *(Texts done 2026-12-31. Still open: pictures in the README, Home in the README, `package.ps1` and TESTING.md.)* See section 6. Check: every claim compared with the code or TESTING.md, all links open.
+7. **README and other texts.** *(Done 2026-12-31. The banner animates itself as an SVG, so there is no GIF. `docs/social.png` has to be set by hand in the repository's settings on GitHub.)* See section 6. Check: every claim compared with the code or TESTING.md, all links open.
 8. **Version 0.2.0.** Version numbers in `crates/ui/Cargo.toml` and `android/app/build.gradle` (`versionCode` 2 as well), build the zip, new tests in TESTING.md. Publish only when asked.
 
 ## 6. Texts that are out of date
